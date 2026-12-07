@@ -57,3 +57,22 @@ body.open.pages #flip { display: flex; }
 @media (max-width: 800px) { #flip { width: 100%; bottom: auto; top: calc(48% - 46px); } }
 #mq span { font-variation-settings: normal; }
 #mq span::after { content: '(Book)'; font: 11px/1 var(--mono); font-style: normal; vertical-align: top; margin-left: 6px; opacity: 0.6; position: relative; top: 0.5em; }
+
+body { transition: background 0.8s, color 0.8s; }
+body.open { --ink: #f1e6d0; --paper: var(--tint); background: var(--tint); }
+body.open .sub { border-top-color: rgba(241, 230, 208, 0.3); }
+body.open .marquee { opacity: 1; }
+body.open #tabs { background: rgba(0, 0, 0, 0.4); } body.open #tabs button:hover { background: rgba(255, 255, 255, 0.12); }
+body.open #tabs button.on { background: #f1e6d0; color: var(--tint); }
+#bgc { position: fixed; z-index: 0; left: 22px; top: 205px; width: calc(100% - min(46vw, 600px) - 78px); height: calc(100% - 245px); border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity 0.7s; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6); }
+body.open #bgc { opacity: 1; }
+#panel { top: 205px; bottom: 76px; background: transparent; box-shadow: none; border-radius: 0; border-top: 1px solid rgba(241, 230, 208, 0.35); padding: 18px 8px 30px 24px; }
+#panel h2, #panel h3 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+#panel h2 { font-size: clamp(2.6rem, 4.6vw, 4rem); line-height: 1; }
+body.open .run { border-bottom-color: rgba(241, 230, 208, 0.3); }
+body.open .chips span { border-color: rgba(241, 230, 208, 0.45); }
+body.open dl div, body.open .pager { border-color: rgba(241, 230, 208, 0.25); }
+body.open .shot, body.open .photo { border-color: rgba(241, 230, 208, 0.5); }
+body.open .btn.solid { background: #f1e6d0; color: var(--tint); border-color: #f1e6d0; }
+body.open .pager button { color: #f1e6d0; }
+@media (max-width: 800px) { #bgc { left: 8px; right: 8px; width: auto; top: 150px; height: 30%; } #panel { padding: 14px 16px 24px; } }

@@ -204,6 +204,10 @@ const books = BOOKS.map((b, i) => {
   return { g, pivot, mats, t, h, N, sheets, covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2 }
 })
 
+const bgc = $('#bgc'), bgx = bgc.getContext('2d')
+let lastBg = 0
+const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0c2a31', '#3a2010', '#131316']
+const applyTint = () => document.body.style.setProperty('--tint', TINT[focus])
 const MQ = $('#mq'), TABS = $('#tabs')
 MQ.innerHTML = BOOKS.map((b) => `<span>${b.title}</span>`).join('')
 TABS.innerHTML = BOOKS.map((b, i) => `<button data-i="${i}">${b.title}</button>`).join('')
@@ -215,7 +219,7 @@ function fit() {
   ;[...TABS.children].forEach((e, i) => e.classList.toggle('on', i === focus))
   TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
 }
-const setFocus = (i) => { focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; fit(); updateFlip(); if (open) renderPanel() }
+const setFocus = (i) => { focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
 function updateFlip() {
   const n = books[focus].N
   document.body.classList.toggle('pages', open && n > 0)
@@ -226,7 +230,7 @@ const step = (d) => setFocus(focus + d)
 
 function renderPanel() {
   const b = BOOKS[focus], P = $('#panel')
-  P.innerHTML = `<div class="run"><span>${b.title}</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2>${b.title}</h2><div id="pg">${html[b.id]()}</div>`
+  P.innerHTML = `<div class="run"><span>[ ${b.title.toUpperCase()} ]</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2>${b.title}</h2><div id="pg">${html[b.id]()}</div>`
   P.scrollTop = 0; pj = 0
   if (b.id === 'projects') {
     const a = [...P.querySelectorAll('article')], pg = document.createElement('div')
@@ -324,6 +328,14 @@ function frame(now) {
   last = now
   TM = now / 1000
   if (!reduce && !quick && now - lastCov > 33) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
+  if (open && !quick && now - lastBg > 42) {
+    lastBg = now
+    const rc = bgc.getBoundingClientRect(), W = Math.max(2, Math.round(rc.width * 0.7)), V = Math.max(2, Math.round(rc.height * 0.7))
+    if (bgc.width !== W || bgc.height !== V) { bgc.width = W; bgc.height = V }
+    SCENES[focus](bgx, W, V, reduce ? 0 : now / 1000)
+    bgx.fillStyle = 'rgba(0,0,0,.4)'; bgx.fillRect(0, 0, W, V)
+    const vg = bgx.createRadialGradient(W / 2, V / 2, V * 0.3, W / 2, V / 2, V * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); bgx.fillStyle = vg; bgx.fillRect(0, 0, W, V)
+  }
   openT += ((open ? 1 : 0) - openT) * k
   let x = 0
   books.forEach((o, i) => { const tw = i === focus ? D + 0.4 : o.t + GAP; o.w += (tw - o.w) * k; o.x = x + o.w / 2; x += o.w })
@@ -359,5 +371,5 @@ function frame(now) {
   renderer.render(scene, cam)
   requestAnimationFrame(frame)
 }
-const go = () => { size(); requestAnimationFrame(frame) }
+const go = () => { size(); applyTint(); requestAnimationFrame(frame) }
 Promise.all([document.fonts.load(`500 40px ${SERIF}`), document.fonts.load(`italic 40px ${SERIF}`), document.fonts.load(`20px ${MONO}`), document.fonts.load('400 40px "Instrument Serif"'), document.fonts.load('italic 40px "Instrument Serif"')]).then(go, go)

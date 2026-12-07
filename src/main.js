@@ -17,7 +17,7 @@ let focus = 0, open = false, quick = false, openT = 0, hover = -1, dist = 10, as
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
 renderer.shadowMap.enabled = true
-renderer.shadowMap.type = THREE.PCFShadowMap
+renderer.shadowMap.type = THREE.VSMShadowMap
 $('#app').appendChild(renderer.domElement)
 const scene = new THREE.Scene()
 const cam = new THREE.PerspectiveCamera(26, 1, 5, 160)
@@ -26,14 +26,14 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.7)
 sun.castShadow = true
 sun.shadow.mapSize.set(1024, 1024)
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 7, bottom: -7, near: 1, far: 30 })
-sun.shadow.radius = 6
+sun.shadow.radius = 8; sun.shadow.blurSamples = 16
 sun.shadow.bias = -0.0005
 scene.add(sun, sun.target)
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(160, 40), new THREE.ShadowMaterial({ opacity: 0.16, transparent: true }))
 wall.position.z = -D - 0.25
 wall.receiveShadow = true
 scene.add(wall)
-const ledge = new THREE.Mesh(new THREE.BoxGeometry(160, 0.14, 2.6), new THREE.MeshStandardMaterial({ color: 0xcdcdc4, roughness: 0.9 }))
+const ledge = new THREE.Mesh(new THREE.BoxGeometry(160, 0.14, 2.6), new THREE.MeshStandardMaterial({ color: 0xd8d8cf, roughness: 0.9 }))
 ledge.position.set(0, -1.57, -1.1); ledge.receiveShadow = true; scene.add(ledge)
 
 const tex = (w, h, draw, q = 2) => {
@@ -61,10 +61,22 @@ const MARBLE = (g, w, h, m) => {
 const lin = (g, y0, y1, a, b) => { const k = g.createLinearGradient(0, y0, 0, y1); k.addColorStop(0, a); k.addColorStop(1, b); return k }
 const SCENES = [
   (g, w, h, m) => {
-    g.fillStyle = lin(g, 0, h * 0.6, '#f3dcb4', '#eaa67c'); g.fillRect(0, 0, w, h)
-    g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(w * 0.68, h * 0.28 + 6 * S(m * 0.4), 56, 0, TAU); g.fill()
-    g.fillStyle = 'rgba(255,255,255,.55)'; for (let j = 0; j < 3; j++) { const x = ((m * 12 + j * 190) % (w + 240)) - 120; g.beginPath(); g.ellipse(x, 90 + j * 46, 70, 16, 0, 0, TAU); g.fill() }
-    ;['#86a98c', '#5a8668', '#3a6a52', '#27533f', '#183a2c'].forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, h * (0.4 + 0.085 * j) + 26 * S(x * 0.011 + j * 1.9 + m * 0.1 * (j + 1))); g.lineTo(w, h); g.fill() })
+    g.fillStyle = lin(g, 0, h * 0.62, '#262b5a', '#f6d49a'); g.fillRect(0, 0, w, h)
+    const dg = g.createLinearGradient(0, 0, 0, h * 0.62); dg.addColorStop(0, '#2b2f66'); dg.addColorStop(0.45, '#c9708a'); dg.addColorStop(0.8, '#f4a574'); dg.addColorStop(1, '#fbe0a6'); g.fillStyle = dg; g.fillRect(0, 0, w, h * 0.7)
+    for (let j = 0; j < 46; j++) { g.fillStyle = `rgba(255,255,255,${(0.25 + 0.6 * Math.abs(S(m * 0.9 + j * 1.7))) * (1 - (r(j + 40) * h * 0.3) / (h * 0.3))})`; g.fillRect(r(j) * w, r(j + 40) * h * 0.3, 2, 2) }
+    const sx = w * 0.66, sy = h * 0.37 + 5 * S(m * 0.4)
+    const gl = g.createRadialGradient(sx, sy, 10, sx, sy, 190); gl.addColorStop(0, 'rgba(255,236,170,.75)'); gl.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = gl; g.fillRect(0, 0, w, h)
+    g.fillStyle = 'rgba(255,240,190,.13)'; for (let j = 0; j < 14; j++) { const a = (j / 14) * TAU + m * 0.05; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 460 * C(a - 0.06), sy + 460 * S(a - 0.06)); g.lineTo(sx + 460 * C(a + 0.06), sy + 460 * S(a + 0.06)); g.fill() }
+    g.fillStyle = '#fff4cf'; g.beginPath(); g.arc(sx, sy, 50, 0, TAU); g.fill()
+    g.fillStyle = 'rgba(255,255,255,.7)'; for (let j = 0; j < 5; j++) { const bx = ((m * 20 + j * 130) % (w + 160)) - 80, by = 120 + j * 22 + 8 * S(m + j), f = S(m * 6 + j * 2) * 5; g.beginPath(); g.moveTo(bx - 9, by - f); g.quadraticCurveTo(bx - 4, by - 6, bx, by); g.quadraticCurveTo(bx + 4, by - 6, bx + 9, by - f); g.lineTo(bx + 4, by - 2); g.lineTo(bx, by + 1); g.lineTo(bx - 4, by - 2); g.fill() }
+    const sp = [0.1, 0.07, 0.05, 0, 0], col = ['#8c7fb0', '#5f6f9a', '#3b5a6e', '#24493d', '#12291f'], ry = (x, j) => h * (0.47 + 0.075 * j) + (j > 2 ? 16 : 26) * S(x * 0.011 + j * 1.9 + m * sp[j])
+    col.forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, ry(x, j)); g.lineTo(w, h); g.fill(); if (j < 3) { g.fillStyle = `rgba(255,235,220,${0.16 - j * 0.03})`; g.fillRect(0, h * (0.5 + 0.075 * j) + 10 * S(m * 0.3 + j), w, 16) } })
+    for (let k = 0; k < 16; k++) { const x = r(k + 5) * w, y = ry(x, 4), q = 34 + 34 * r(k + 9), sw = 2 * S(m * 0.8 + k); g.fillStyle = '#0a1c14'; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(x + sw * (t + 1) * 0.3, y - q * (0.45 + 0.28 * t)); g.lineTo(x - q * (0.3 - 0.07 * t), y - q * 0.2 * t); g.lineTo(x + q * (0.3 - 0.07 * t), y - q * 0.2 * t); g.fill() } }
+    const hx = w * 0.3, hy = ry(hx, 3)
+    g.save(); g.translate(hx, hy); g.scale(1.7, 1.7); g.fillStyle = '#0c1a14'
+    g.beginPath(); g.moveTo(-6, 0); g.lineTo(-4, -26); g.lineTo(4, -26); g.lineTo(6, 0); g.fill(); g.beginPath(); g.arc(0, -32, 5.5, 0, TAU); g.fill(); g.fillRect(-9, -25, 5, 14)
+    g.strokeStyle = '#0c1a14'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(9, -24); g.lineTo(13, 0); g.stroke()
+    const lg = g.createRadialGradient(10, -14, 1, 10, -14, 22 + 4 * S(m * 3)); lg.addColorStop(0, 'rgba(255,190,90,.95)'); lg.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = lg; g.fillRect(-14, -40, 50, 50); g.restore()
   },
   (g, w, h, m) => {
     g.fillStyle = lin(g, 0, h * 0.5, '#f6cd92', '#cf6a43'); g.fillRect(0, 0, w, h)
@@ -126,11 +138,11 @@ const SPINE = [
   (g, w, h, L, b) => { ['#4f7a62', '#2f5f4a', '#183a2c'].forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, h * (0.8 + 0.05 * j) + 10 * S(x * 0.1 + j * 2)); g.lineTo(w, h); g.fill() }); g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(w / 2, h * 0.74, w * 0.16, 0, TAU); g.fill(); vt(g, b.title, w / 2, h * 0.06, `400 ${w * 0.72}px ${IT}`, L.ink) },
   (g, w, h, L, b) => { for (let j = 0; j < 9; j++) { g.strokeStyle = `rgba(255,220,170,${0.5 - j * 0.04})`; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= w; x += 3) g.lineTo(x, h * 0.82 + j * 12 + 4 * S(x * 0.18 + j)); g.stroke() } vt(g, b.title, w / 2, h * 0.06, `italic 400 ${w * 0.68}px ${IT}`, L.ink) },
   (g, w, h, L, b) => { g.strokeStyle = 'rgba(255,255,255,.1)'; for (let y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() } g.strokeStyle = '#eef3ff'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(w / 2 + w * 0.3 * C(k * 1.0472 - 1.5708), h * 0.88 + w * 0.3 * S(k * 1.0472 - 1.5708)); g.closePath(); g.stroke(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.3}px ${MONO}`, L.ink) },
-  (g, w, h, L, b) => { MARBLE(g, w, h, 3); vt(g, b.title, w / 2, h * 0.06, `600 ${w * 0.55}px ${SERIF}`, '#2a1a05') },
+  (g, w, h, L, b) => { MARBLE(g, w, h, 3); g.fillStyle = 'rgba(247,238,214,.96)'; g.fillRect(w * 0.1, h * 0.03, w * 0.8, h * 0.34); g.strokeStyle = '#2a1a05'; g.lineWidth = 1.5; g.strokeRect(w * 0.14, h * 0.04, w * 0.72, h * 0.32); vt(g, b.title, w / 2, h * 0.055, `600 ${w * 0.52}px ${SERIF}`, '#2a1a05') },
   (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.fillStyle = F; g.globalAlpha = 0.5; for (let j = 0; j < 14; j++) { const a = Math.PI + (j / 13) * Math.PI; g.beginPath(); g.moveTo(w / 2, h * 0.92); g.lineTo(w / 2 + w * 1.2 * C(a - 0.08), h * 0.92 + w * 1.2 * S(a - 0.08)); g.lineTo(w / 2 + w * 1.2 * C(a + 0.08), h * 0.92 + w * 1.2 * S(a + 0.08)); g.fill() } g.globalAlpha = 1; vt(g, b.title, w / 2, h * 0.06, `400 ${w * 0.7}px ${IT}`, F) },
   (g, w, h, L, b) => { g.fillStyle = 'rgba(243,227,184,.8)'; for (let j = 0; j < 3; j++) { const y = h * 0.62 + j * w * 0.9; g.beginPath(); g.moveTo(w * 0.25, y + w * 0.7); g.lineTo(w * 0.25, y + w * 0.3); g.arc(w / 2, y + w * 0.3, w * 0.25, Math.PI, 0); g.lineTo(w * 0.75, y + w * 0.7); g.fill() } vt(g, b.title, w / 2, h * 0.06, `500 ${w * 0.5}px ${SERIF}`, L.ink) },
   (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.strokeStyle = g.fillStyle = F; g.lineWidth = 2; circ(g, w / 2, h * 0.88, w * 0.3); circ(g, w / 2, h * 0.88, w * 0.2); star(g, w / 2, h * 0.88, w * 0.14, w * 0.06); vt(g, b.title, w / 2, h * 0.06, `500 ${w * 0.46}px ${SERIF}`, F) },
-  (g, w, h, L, b) => { const F = foil(g, 'copper', w, h, 0.9); g.fillStyle = F; g.beginPath(); g.moveTo(w * 0.15, h * 0.9); g.lineTo(w * 0.85, h * 0.86); g.lineTo(w * 0.35, h * 0.94); g.closePath(); g.fill(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.3}px ${MONO}`, F) },
+  (g, w, h, L, b) => { const F = foil(g, 'copper', w, h, 0.9); g.fillStyle = F; g.beginPath(); g.moveTo(w * 0.15, h * 0.9); g.lineTo(w * 0.85, h * 0.86); g.lineTo(w * 0.35, h * 0.94); g.closePath(); g.fill(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.36}px ${MONO}`, F) },
 ]
 const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
   g.fillStyle = L.c; g.fillRect(0, 0, w, h); g.drawImage(grain, 0, 0, w, h)
@@ -300,7 +312,7 @@ function size() {
   renderer.setSize(innerWidth, innerHeight)
   aspect = innerWidth / innerHeight
   cam.aspect = aspect; cam.updateProjectionMatrix()
-  const Hh = innerHeight; vh = Math.max(((3 * Hh) / Math.max(Hh - 260, 220)) * 1.04, 5.4 / aspect)
+  const Hh = innerHeight; vh = Math.max(((3 * Hh) / Math.max(Hh - 310, 220)) * 1.04, 5.4 / aspect)
   dist = vh / (2 * Math.tan((cam.fov * Math.PI) / 360))
   fit()
 }
@@ -339,7 +351,7 @@ function frame(now) {
   const pw = Math.min(innerWidth * 0.46, 600) + Math.min(Math.max(12, innerWidth * 0.03), 40)
   const spreadX = fx - D / 2 + (wide ? visW * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cx = free + (spreadX - free) * openT
-  const cy = (37 / H0) * vh - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
+  const cy = (48 / H0) * vh - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
   cam.position.set(cx, cy, dist); cam.lookAt(cx, cy, 0)
   sun.position.set(cx - 3, 7, 9); sun.target.position.set(cx, 0, -1)
   ledge.position.x = cx; ledge.visible = openT < 0.3

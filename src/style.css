@@ -14,8 +14,8 @@ button, a { font: inherit; color: inherit; background: none; border: 0; cursor: 
 .btn.solid, .pills .solid { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.solid:hover { filter: brightness(1.12); background: var(--accent); }
 .btn.off { border-style: dashed; opacity: 0.5; cursor: default; } .btn.off:hover { background: none; color: inherit; }
-.marquee { position: fixed; top: 84px; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; height: 70px; transition: opacity 0.5s; }
-#mq { position: relative; display: flex; gap: 2.4rem; width: max-content; white-space: nowrap; font-size: clamp(30px, 4.4vw, 58px); line-height: 1.2; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.marquee { position: fixed; top: 84px; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; height: 104px; transition: opacity 0.5s; }
+#mq { position: relative; display: flex; gap: 2.4rem; width: max-content; white-space: nowrap; font: 400 clamp(46px, 6.4vw, 92px)/1.05 'Instrument Serif', Georgia, serif; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
 #mq span { font-style: italic; opacity: 0.5; transition: opacity 0.5s; font-variation-settings: 'opsz' 144; }
 #mq span.on { font-style: normal; opacity: 1; }
 body.open .marquee, body.qv .marquee, body.qv .pills, body.qv #tabs { opacity: 0; pointer-events: none; }
@@ -55,3 +55,5 @@ dl div { padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.12); } dt { f
 #flip { position: fixed; z-index: 5; left: 0; bottom: 76px; width: calc(100% - min(46vw, 600px) - 60px); display: none; justify-content: center; align-items: center; gap: 12px; font: 12px var(--mono); }
 body.open.pages #flip { display: flex; }
 @media (max-width: 800px) { #flip { width: 100%; bottom: auto; top: calc(48% - 46px); } }
+#mq span { font-variation-settings: normal; }
+#mq span::after { content: '(Book)'; font: 11px/1 var(--mono); font-style: normal; vertical-align: top; margin-left: 6px; opacity: 0.6; position: relative; top: 0.5em; }

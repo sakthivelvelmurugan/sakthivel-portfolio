@@ -1,0 +1,461 @@
+﻿$ErrorActionPreference='Stop'
+if(-not (Test-Path package.json)){ throw 'Run this inside your sakthivel-portfolio folder (where package.json is).' }
+function W($p,$t){ $d=Split-Path $p; if($d){ New-Item -ItemType Directory -Force $d | Out-Null }; [IO.File]::WriteAllText((Join-Path (Get-Location).Path $p),$t,(New-Object Text.UTF8Encoding $false)) }
+W 'src/main.js' @'
+import * as THREE from 'three'
+import '@fontsource-variable/fraunces'
+import '@fontsource-variable/fraunces/wght-italic.css'
+import '@fontsource-variable/jetbrains-mono'
+import '@fontsource/instrument-serif'
+import '@fontsource/instrument-serif/400-italic.css'
+import './style.css'
+import { BOOKS, html } from './data.js'
+
+const $ = (s) => document.querySelector(s)
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const SERIF = '"Fraunces Variable", Georgia, serif', MONO = '"JetBrains Mono Variable", monospace'
+const PAGES = { projects: 4, certs: 3 }
+const D = 2, GAP = 0.04, CT = 0.05, TH = [0.34, 0.5, 0.44, 0.38, 0.52, 0.36, 0.46, 0.3], HS = [3, 2.9, 3, 2.95, 3, 2.88, 2.96, 2.9]
+let focus = 0, open = false, quick = false, openT = 0, hover = -1, dist = 10, aspect = 1, pj = 0, vh = 5, pg = 0
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.VSMShadowMap
+$('#app').appendChild(renderer.domElement)
+const scene = new THREE.Scene()
+const cam = new THREE.PerspectiveCamera(26, 1, 5, 160)
+scene.add(new THREE.AmbientLight(0xffffff, 0.95))
+const sun = new THREE.DirectionalLight(0xffffff, 1.7)
+sun.castShadow = true
+sun.shadow.mapSize.set(1024, 1024)
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 7, bottom: -7, near: 1, far: 30 })
+sun.shadow.radius = 8; sun.shadow.blurSamples = 16
+sun.shadow.bias = -0.0005
+scene.add(sun, sun.target)
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(160, 40), new THREE.ShadowMaterial({ opacity: 0.16, transparent: true }))
+wall.position.z = -D - 0.25
+wall.receiveShadow = true
+scene.add(wall)
+const ledge = new THREE.Mesh(new THREE.BoxGeometry(160, 0.14, 2.6), new THREE.MeshStandardMaterial({ color: 0xd8d8cf, roughness: 0.9 }))
+ledge.position.set(0, -1.57, -1.1); ledge.receiveShadow = true; scene.add(ledge)
+
+const tex = (w, h, draw, q = 2) => {
+  const c = document.createElement('canvas'); c.width = Math.round(w * q); c.height = Math.round(h * q)
+  const g = c.getContext('2d'); g.scale(q, q); draw(g, w, h)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.userData = { g, w, h, draw }
+  return t
+}
+const S = Math.sin, C = Math.cos, TAU = Math.PI * 2
+let TM = 0
+const r = (k) => { const v = S(k * 91.7) * 43758.5; return v - Math.floor(v) }
+const FOILS = { gold: ['#8f6a2a', '#f6e4a6', '#b58a3c'], copper: ['#7a4220', '#f6bd92', '#a9622f'] }
+const LOOK = [
+  { c: '#2f5f4a', ink: '#f3ead2' }, { c: '#7a1f27', ink: '#fbe6c8' }, { c: '#18284a', ink: '#eef3ff' }, { c: '#c28a22', ink: '#fff4d6' },
+  { c: '#4a1f45', f: 'gold' }, { c: '#1b5260', ink: '#f3ead2' }, { c: '#7d4521', f: 'gold' }, { c: '#26262b', f: 'copper' },
+]
+const foil = (g, key, w, h, m) => { const sx = ((m * 140) % (w * 2.4)) - w * 0.7, gr = g.createLinearGradient(sx - 160, 0, sx + 160, h * 0.5), f = FOILS[key]; gr.addColorStop(0, f[0]); gr.addColorStop(0.5, f[1]); gr.addColorStop(1, f[0]); return gr }
+const circ = (g, x, y, q) => { g.beginPath(); g.arc(x, y, q, 0, TAU); g.stroke() }
+const star = (g, x, y, R, q, n = 5) => { g.beginPath(); for (let k = 0; k < n * 2; k++) { const a = -Math.PI / 2 + (k * Math.PI) / n, d = k % 2 ? q : R; g.lineTo(x + d * C(a), y + d * S(a)) } g.closePath(); g.fill() }
+const LAUREL = (g, x, y) => { for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const a = Math.PI / 2 + s * (0.35 + k * 0.26), d = 80 + (k % 2 ? 9 : -9); g.save(); g.translate(x + d * C(a), y + d * S(a)); g.rotate(a + (s * Math.PI) / 2 + (k % 2 ? 0.5 : -0.5) * s); g.beginPath(); g.ellipse(0, 0, 15, 6, 0, 0, TAU); g.fill(); g.restore() } star(g, x, y, 32, 13) }
+const MARBLE = (g, w, h, m) => {
+  const P = ['#c28a22', '#e9c46a', '#1b5260', '#7a1f27', '#f4e9d2']; g.fillStyle = '#c28a22'; g.fillRect(0, 0, w, h); g.lineCap = 'round'; g.lineWidth = w / 36
+  for (let k = 0; k < 48; k++) { g.strokeStyle = P[k % 5]; g.beginPath(); for (let y = -10; y <= h + 10; y += 12) g.lineTo(w / 2 + (k - 24) * (w / 38) + w * 0.07 * S(y * 0.018 + k * 0.2 + m * 0.5) + w * 0.04 * S(y * 0.041 - m * 0.35 + k * 0.5), y); g.stroke() }
+}
+const lin = (g, y0, y1, a, b) => { const k = g.createLinearGradient(0, y0, 0, y1); k.addColorStop(0, a); k.addColorStop(1, b); return k }
+const SCENES = [
+  (g, w, h, m) => {
+    g.fillStyle = lin(g, 0, h * 0.62, '#262b5a', '#f6d49a'); g.fillRect(0, 0, w, h)
+    const dg = g.createLinearGradient(0, 0, 0, h * 0.62); dg.addColorStop(0, '#2b2f66'); dg.addColorStop(0.45, '#c9708a'); dg.addColorStop(0.8, '#f4a574'); dg.addColorStop(1, '#fbe0a6'); g.fillStyle = dg; g.fillRect(0, 0, w, h * 0.7)
+    for (let j = 0; j < 46; j++) { g.fillStyle = `rgba(255,255,255,${(0.25 + 0.6 * Math.abs(S(m * 0.9 + j * 1.7))) * (1 - (r(j + 40) * h * 0.3) / (h * 0.3))})`; g.fillRect(r(j) * w, r(j + 40) * h * 0.3, 2, 2) }
+    const sx = w * 0.66, sy = h * 0.37 + 5 * S(m * 0.4)
+    const gl = g.createRadialGradient(sx, sy, 10, sx, sy, 190); gl.addColorStop(0, 'rgba(255,236,170,.75)'); gl.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = gl; g.fillRect(0, 0, w, h)
+    g.fillStyle = 'rgba(255,240,190,.13)'; for (let j = 0; j < 14; j++) { const a = (j / 14) * TAU + m * 0.05; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 460 * C(a - 0.06), sy + 460 * S(a - 0.06)); g.lineTo(sx + 460 * C(a + 0.06), sy + 460 * S(a + 0.06)); g.fill() }
+    g.fillStyle = '#fff4cf'; g.beginPath(); g.arc(sx, sy, 50, 0, TAU); g.fill()
+    g.fillStyle = 'rgba(255,255,255,.7)'; for (let j = 0; j < 5; j++) { const bx = ((m * 20 + j * 130) % (w + 160)) - 80, by = 120 + j * 22 + 8 * S(m + j), f = S(m * 6 + j * 2) * 5; g.beginPath(); g.moveTo(bx - 9, by - f); g.quadraticCurveTo(bx - 4, by - 6, bx, by); g.quadraticCurveTo(bx + 4, by - 6, bx + 9, by - f); g.lineTo(bx + 4, by - 2); g.lineTo(bx, by + 1); g.lineTo(bx - 4, by - 2); g.fill() }
+    const sp = [0.1, 0.07, 0.05, 0, 0], col = ['#8c7fb0', '#5f6f9a', '#3b5a6e', '#24493d', '#12291f'], ry = (x, j) => h * (0.47 + 0.075 * j) + (j > 2 ? 16 : 26) * S(x * 0.011 + j * 1.9 + m * sp[j])
+    col.forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, ry(x, j)); g.lineTo(w, h); g.fill(); if (j < 3) { g.fillStyle = `rgba(255,235,220,${0.16 - j * 0.03})`; g.fillRect(0, h * (0.5 + 0.075 * j) + 10 * S(m * 0.3 + j), w, 16) } })
+    for (let k = 0; k < 16; k++) { const x = r(k + 5) * w, y = ry(x, 4), q = 34 + 34 * r(k + 9), sw = 2 * S(m * 0.8 + k); g.fillStyle = '#0a1c14'; for (let t = 0; t < 3; t++) { g.beginPath(); g.moveTo(x + sw * (t + 1) * 0.3, y - q * (0.45 + 0.28 * t)); g.lineTo(x - q * (0.3 - 0.07 * t), y - q * 0.2 * t); g.lineTo(x + q * (0.3 - 0.07 * t), y - q * 0.2 * t); g.fill() } }
+    const hx = w * 0.3, hy = ry(hx, 3)
+    g.save(); g.translate(hx, hy); g.scale(1.7, 1.7); g.fillStyle = '#0c1a14'
+    g.beginPath(); g.moveTo(-6, 0); g.lineTo(-4, -26); g.lineTo(4, -26); g.lineTo(6, 0); g.fill(); g.beginPath(); g.arc(0, -32, 5.5, 0, TAU); g.fill(); g.fillRect(-9, -25, 5, 14)
+    g.strokeStyle = '#0c1a14'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(9, -24); g.lineTo(13, 0); g.stroke()
+    const lg = g.createRadialGradient(10, -14, 1, 10, -14, 22 + 4 * S(m * 3)); lg.addColorStop(0, 'rgba(255,190,90,.95)'); lg.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = lg; g.fillRect(-14, -40, 50, 50); g.restore()
+  },
+  (g, w, h, m) => {
+    g.fillStyle = lin(g, 0, h * 0.5, '#f6cd92', '#cf6a43'); g.fillRect(0, 0, w, h)
+    g.fillStyle = '#ffe7ae'; g.beginPath(); g.arc(w / 2, h * 0.36 + 10 * S(m * 0.3), 74, 0, TAU); g.fill()
+    for (let j = 0; j < 16; j++) { g.fillStyle = `hsl(${10 - j * 0.6}, ${62 - j}%, ${52 - j * 2.2}%)`; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, h * 0.42 + j * 17 + (3 + j * 0.5) * S(x * 0.03 + j * 0.9 + m * (0.9 + j * 0.05))); g.lineTo(w, h); g.fill() }
+  },
+  (g, w, h, m) => {
+    g.fillStyle = '#18284a'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1
+    for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke() } for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() }
+    const R = 104, cx = w / 2, cy = h * 0.37, P = [[0, -R], [R * 0.866, -R / 2], [R * 0.866, R / 2], [0, R], [-R * 0.866, R / 2], [-R * 0.866, -R / 2], [0, 0]]
+    const E = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [6, 5], [6, 1], [6, 3]], u = (m * 1.1) % 13
+    g.strokeStyle = '#eef3ff'; g.lineWidth = 3; g.lineCap = 'round'
+    E.forEach(([a, b], k) => { const f = Math.max(0, Math.min(1, u - k)); if (f > 0) { g.beginPath(); g.moveTo(cx + P[a][0], cy + P[a][1]); g.lineTo(cx + P[a][0] + (P[b][0] - P[a][0]) * f, cy + P[a][1] + (P[b][1] - P[a][1]) * f); g.stroke() } })
+    g.fillStyle = `rgba(255,255,255,${0.16 * Math.max(0, Math.min(1, u - 9))})`; g.beginPath(); [5, 0, 1, 6].forEach((p) => g.lineTo(cx + P[p][0], cy + P[p][1])); g.fill()
+    g.fillStyle = '#ffd36b'; P.forEach((p, k) => { if (u > k) { g.beginPath(); g.arc(cx + p[0], cy + p[1], 5, 0, TAU); g.fill() } })
+  },
+  (g, w, h, m) => MARBLE(g, w, h, m),
+  (g, w, h, m) => {
+    const k = g.createRadialGradient(w / 2, h * 0.36, 20, w / 2, h * 0.36, h * 0.7); k.addColorStop(0, '#7a3470'); k.addColorStop(1, '#2d1029'); g.fillStyle = k; g.fillRect(0, 0, w, h)
+    const F = foil(g, 'gold', w, h, m); g.fillStyle = F; g.globalAlpha = 0.2
+    for (let j = 0; j < 24; j++) { const a = (j / 24) * TAU + m * 0.07; g.beginPath(); g.moveTo(w / 2, h * 0.36); g.lineTo(w / 2 + 520 * C(a - 0.05), h * 0.36 + 520 * S(a - 0.05)); g.lineTo(w / 2 + 520 * C(a + 0.05), h * 0.36 + 520 * S(a + 0.05)); g.fill() }
+    g.globalAlpha = 1; g.strokeStyle = F; g.save(); g.translate(w / 2, h * 0.36); g.scale(1.55, 1.55); g.lineWidth = 2; LAUREL(g, 0, 0); g.restore()
+  },
+  (g, w, h, m) => {
+    g.fillStyle = lin(g, 0, h, '#2b7585', '#0f343c'); g.fillRect(0, 0, w, h)
+    ;[0.2, 0.5, 0.8].forEach((f, j) => {
+      const x = w * f; g.fillStyle = `rgba(255,236,180,${0.1 + 0.05 * S(m * 0.8 + j)})`; g.beginPath(); g.moveTo(x - 46, h * 0.6); g.lineTo(x + 46, h * 0.6); g.lineTo(x + 150 + 20 * S(m * 0.3 + j), h * 0.8); g.lineTo(x + 40, h * 0.8); g.fill()
+      g.fillStyle = `rgba(247,230,186,${0.8 + 0.15 * S(m * 0.8 + j)})`; g.beginPath(); g.moveTo(x - 46, h * 0.6); g.lineTo(x - 46, h * 0.3); g.arc(x, h * 0.3, 46, Math.PI, 0); g.lineTo(x + 46, h * 0.6); g.fill()
+    })
+    g.fillStyle = 'rgba(255,240,200,.7)'; for (let j = 0; j < 36; j++) { const y = h * 0.74 - ((m * 7 * (0.5 + r(j + 9)) + r(j + 3) * h * 0.5) % (h * 0.5)); g.beginPath(); g.arc(r(j) * w, y, 1 + 1.8 * r(j + 5), 0, TAU); g.fill() }
+  },
+  (g, w, h, m) => {
+    const k = g.createRadialGradient(w / 2, h * 0.36, 10, w / 2, h * 0.36, h * 0.7); k.addColorStop(0, '#a0612f'); k.addColorStop(1, '#43240f'); g.fillStyle = k; g.fillRect(0, 0, w, h)
+    const F = foil(g, 'gold', w, h, m); g.strokeStyle = F; g.lineWidth = 1.2
+    g.save(); g.translate(w / 2, h * 0.36); g.rotate(m * 0.1); g.beginPath(); for (let i = 0; i <= 1800; i++) { const t = (i / 1800) * TAU * 47; g.lineTo(128 * C(t) + 106 * C((103 / 47) * t), 128 * S(t) - 106 * S((103 / 47) * t)) } g.stroke(); g.restore()
+    g.lineWidth = 3; circ(g, w / 2, h * 0.36, 244); g.lineWidth = 1.5; circ(g, w / 2, h * 0.36, 252)
+  },
+  (g, w, h, m) => {
+    g.fillStyle = lin(g, 0, h, '#34343a', '#101013'); g.fillRect(0, 0, w, h)
+    for (let j = 0; j < 50; j++) { g.fillStyle = `rgba(255,255,255,${0.2 + 0.5 * Math.abs(S(m * 1.2 + j))})`; g.fillRect(r(j) * w, r(j + 70) * h * 0.6, 2, 2) }
+    const Y = (x) => h * 0.38 + 70 * S(x * 0.011 + 0.6), t = (m * 0.1) % 1, px = -50 + t * (w + 100), py = Y(px), a = Math.atan2(Y(px + 4) - py, 4)
+    for (let j = 1; j < 40; j++) { const x = px - j * 9; g.fillStyle = `rgba(255,190,140,${0.6 - j * 0.015})`; g.fillRect(x, Y(x), 3, 3) }
+    g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#f4efe2'; g.beginPath(); g.moveTo(36, 0); g.lineTo(-26, -20); g.lineTo(-10, 0); g.closePath(); g.fill(); g.fillStyle = '#bdb6a4'; g.beginPath(); g.moveTo(36, 0); g.lineTo(-26, 20); g.lineTo(-10, 0); g.closePath(); g.fill(); g.restore()
+  },
+]
+const grain = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 768; const g = c.getContext('2d'); for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; g.fillRect(Math.random() * 512, Math.random() * 768, 1.4, 1.4) } return c })()
+const IT = '"Instrument Serif", Georgia, serif'
+const cover = (L, b, i) => tex(512, 768, (g, w, h) => {
+  SCENES[i](g, w, h, TM)
+  g.fillStyle = lin(g, h * 0.58, h, 'rgba(0,0,0,0)', 'rgba(0,0,0,.55)'); g.fillRect(0, 0, w, h)
+  g.globalAlpha = 0.7; g.drawImage(grain, 0, 0, w, h); g.globalAlpha = 1
+  const ink = L.f ? foil(g, L.f, w, h, TM) : L.ink
+  g.textAlign = 'left'; g.fillStyle = ink; g.font = `400 70px ${IT}`; g.fillText(b.title, 40, h - 112)
+  g.font = `italic 28px ${IT}`; g.fillText(b.sub, 40, h - 72)
+  g.font = `15px ${MONO}`; g.fillText(`No. ${String(i + 1).padStart(2, '0')}`, 40, 56); g.fillText('SAKTHIVEL V', 40, h - 34)
+}, 1.5)
+const vt = (g, t, x, y, font, fill) => { g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.font = font; g.fillStyle = fill; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, 0, 0); g.restore() }
+const SPINE = [
+  (g, w, h, L, b) => { ['#4f7a62', '#2f5f4a', '#183a2c'].forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, h * (0.8 + 0.05 * j) + 10 * S(x * 0.1 + j * 2)); g.lineTo(w, h); g.fill() }); g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(w / 2, h * 0.74, w * 0.16, 0, TAU); g.fill(); vt(g, b.title, w / 2, h * 0.06, `400 ${w * 0.72}px ${IT}`, L.ink) },
+  (g, w, h, L, b) => { for (let j = 0; j < 9; j++) { g.strokeStyle = `rgba(255,220,170,${0.5 - j * 0.04})`; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= w; x += 3) g.lineTo(x, h * 0.82 + j * 12 + 4 * S(x * 0.18 + j)); g.stroke() } vt(g, b.title, w / 2, h * 0.06, `italic 400 ${w * 0.68}px ${IT}`, L.ink) },
+  (g, w, h, L, b) => { g.strokeStyle = 'rgba(255,255,255,.1)'; for (let y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() } g.strokeStyle = '#eef3ff'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(w / 2 + w * 0.3 * C(k * 1.0472 - 1.5708), h * 0.88 + w * 0.3 * S(k * 1.0472 - 1.5708)); g.closePath(); g.stroke(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.3}px ${MONO}`, L.ink) },
+  (g, w, h, L, b) => { MARBLE(g, w, h, 3); g.fillStyle = 'rgba(247,238,214,.96)'; g.fillRect(w * 0.1, h * 0.03, w * 0.8, h * 0.34); g.strokeStyle = '#2a1a05'; g.lineWidth = 1.5; g.strokeRect(w * 0.14, h * 0.04, w * 0.72, h * 0.32); vt(g, b.title, w / 2, h * 0.055, `600 ${w * 0.52}px ${SERIF}`, '#2a1a05') },
+  (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.fillStyle = F; g.globalAlpha = 0.5; for (let j = 0; j < 14; j++) { const a = Math.PI + (j / 13) * Math.PI; g.beginPath(); g.moveTo(w / 2, h * 0.92); g.lineTo(w / 2 + w * 1.2 * C(a - 0.08), h * 0.92 + w * 1.2 * S(a - 0.08)); g.lineTo(w / 2 + w * 1.2 * C(a + 0.08), h * 0.92 + w * 1.2 * S(a + 0.08)); g.fill() } g.globalAlpha = 1; vt(g, b.title, w / 2, h * 0.06, `400 ${w * 0.7}px ${IT}`, F) },
+  (g, w, h, L, b) => { g.fillStyle = 'rgba(243,227,184,.8)'; for (let j = 0; j < 3; j++) { const y = h * 0.62 + j * w * 0.9; g.beginPath(); g.moveTo(w * 0.25, y + w * 0.7); g.lineTo(w * 0.25, y + w * 0.3); g.arc(w / 2, y + w * 0.3, w * 0.25, Math.PI, 0); g.lineTo(w * 0.75, y + w * 0.7); g.fill() } vt(g, b.title, w / 2, h * 0.06, `500 ${w * 0.5}px ${SERIF}`, L.ink) },
+  (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.strokeStyle = g.fillStyle = F; g.lineWidth = 2; circ(g, w / 2, h * 0.88, w * 0.3); circ(g, w / 2, h * 0.88, w * 0.2); star(g, w / 2, h * 0.88, w * 0.14, w * 0.06); vt(g, b.title, w / 2, h * 0.06, `500 ${w * 0.46}px ${SERIF}`, F) },
+  (g, w, h, L, b) => { const F = foil(g, 'copper', w, h, 0.9); g.fillStyle = F; g.beginPath(); g.moveTo(w * 0.15, h * 0.9); g.lineTo(w * 0.85, h * 0.86); g.lineTo(w * 0.35, h * 0.94); g.closePath(); g.fill(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.36}px ${MONO}`, F) },
+]
+const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
+  g.fillStyle = L.c; g.fillRect(0, 0, w, h); g.drawImage(grain, 0, 0, w, h)
+  SPINE[i](g, w, h, L, b)
+  const v = g.createLinearGradient(0, 0, w, 0); v.addColorStop(0, 'rgba(0,0,0,.38)'); v.addColorStop(0.14, 'rgba(0,0,0,0)'); v.addColorStop(0.86, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, w, h)
+}, 2)
+const tex15 = (w, h, d) => tex(w, h, d, 1.5)
+const titlePage = (b, i) => tex15(512, 768, (g, w, h) => {
+  g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h)
+  for (let k = 0; k < 1800; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4) }
+  g.fillStyle = '#17171a'; g.textAlign = 'center'
+  g.font = `18px ${MONO}`; g.fillText(`No. ${String(i + 1).padStart(2, '0')}`, w / 2, 150); g.fillRect(w / 2 - 40, 175, 80, 2)
+  g.font = `500 56px ${SERIF}`; g.fillText(b.title, w / 2, 300)
+  g.font = `italic 28px ${SERIF}`; g.fillText(b.sub, w / 2, 350); g.fillRect(w / 2 - 40, 400, 80, 2)
+  g.font = `18px ${MONO}`; g.fillText('SAKTHIVEL V', w / 2, h - 90)
+})
+const endpaper = (b) => {
+  const t = tex(256, 256, (g, w, h) => {
+    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); g.fillStyle = b.c; g.globalAlpha = 0.2
+    for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x + 16, y + 6); g.lineTo(x + 26, y + 16); g.lineTo(x + 16, y + 26); g.lineTo(x + 6, y + 16); g.fill() }
+  })
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 7)
+  return t
+}
+const pageTex = (n, label) => tex15(384, 576, (g, w, h) => {
+  g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h)
+  for (let k = 0; k < 1200; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4) }
+  g.fillStyle = '#17171a'; g.globalAlpha = 0.55; g.font = `13px ${MONO}`; g.textAlign = n % 2 ? 'right' : 'left'
+  g.fillText(label.toUpperCase(), n % 2 ? w - 32 : 32, 36)
+  g.setLineDash([6, 6]); g.strokeStyle = '#17171a'; g.lineWidth = 1; g.strokeRect(32, 70, w - 64, h - 160)
+  g.setLineDash([]); g.textAlign = 'center'; g.font = `italic 20px ${SERIF}`; g.fillText('Content and images go here', w / 2, h / 2 - 10)
+  g.font = `13px ${MONO}`; g.fillText(String(n), w / 2, h - 36)
+})
+const mat = (map, color) => new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : color, roughness: 0.78, transparent: true })
+const PAGE = 0xf1ede2
+const edge = tex(128, 128, (g, w, h) => {
+  g.fillStyle = '#efe8d6'; g.fillRect(0, 0, w, h)
+  for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(80,60,30,${0.05 + Math.random() * 0.1})`; g.fillRect(0, y, w, 1) }
+}, 1)
+const edgeMat = () => mat(edge)
+const books = BOOKS.map((b, i) => {
+  const L = LOOK[i], t = TH[i], h = HS[i], N = PAGES[b.id] || 0, g = new THREE.Group(), c = new THREE.Color(L.c)
+  const sp = spine(L, b, i, Math.round(t * 250), 750), cv = cover(L, b, i)
+  cv.generateMipmaps = false; cv.minFilter = THREE.LinearFilter
+  const body = new THREE.Mesh(new THREE.BoxGeometry(t, h, D), [mat(N ? pageTex(2 * N + 1, b.title) : titlePage(b, i)), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
+  const pivot = new THREE.Group(); pivot.position.set(t / 2 + N * 0.014 + CT / 2, 0, D / 2)
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(CT, h, D), [mat(cv), mat(endpaper(L)), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
+  plate.position.z = -D / 2
+  pivot.add(plate); g.add(body, pivot)
+  const sheets = []
+  for (let k = 0; k < N; k++) {
+    const sq = new THREE.Group(); sq.position.set(0, 0, D / 2)
+    const sm = new THREE.Mesh(new THREE.BoxGeometry(0.01, h - 0.08, D - 0.06), [mat(k ? pageTex(2 * k + 1, b.title) : titlePage(b, i)), mat(pageTex(2 * k + 2, b.title)), mat(null, PAGE), mat(null, PAGE), mat(null, c), mat(null, PAGE)])
+    sm.position.z = -(D - 0.06) / 2; sq.add(sm); g.add(sq); sheets.push({ sp: sq, a: 0 })
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true })
+  const mats = []; g.traverse((o) => o.isMesh && mats.push(...o.material))
+  scene.add(g)
+  return { g, pivot, mats, t, h, N, sheets, covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2 }
+})
+
+const bgc = $('#bgc'), bgx = bgc.getContext('2d')
+let lastBg = 0
+const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0c2a31', '#3a2010', '#131316']
+const applyTint = () => document.body.style.setProperty('--tint', TINT[focus])
+const MQ = $('#mq'), TABS = $('#tabs')
+MQ.innerHTML = BOOKS.map((b) => `<span>${b.title}</span>`).join('')
+TABS.innerHTML = BOOKS.map((b, i) => `<button data-i="${i}">${b.title}</button>`).join('')
+TABS.onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) setFocus(+i) }
+function fit() {
+  const s = MQ.children[focus]
+  MQ.style.transform = `translateX(${innerWidth / 2 - (s.offsetLeft + s.offsetWidth / 2)}px)`
+  ;[...MQ.children].forEach((e, i) => e.classList.toggle('on', i === focus))
+  ;[...TABS.children].forEach((e, i) => e.classList.toggle('on', i === focus))
+  TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+}
+const setFocus = (i) => { focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
+function updateFlip() {
+  const n = books[focus].N
+  document.body.classList.toggle('pages', open && n > 0)
+  $('#fl').textContent = `Page ${pg + 1} of ${n + 1}`
+}
+const turn = (d) => { pg = Math.max(0, Math.min(books[focus].N, pg + d)); updateFlip() }
+const step = (d) => setFocus(focus + d)
+
+function renderPanel() {
+  const b = BOOKS[focus], P = $('#panel')
+  P.innerHTML = `<div class="run"><span>[ ${b.title.toUpperCase()} ]</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2>${b.title}</h2><div id="pg">${html[b.id]()}</div>`
+  P.scrollTop = 0; pj = 0
+  if (b.id === 'projects') {
+    const a = [...P.querySelectorAll('article')], pg = document.createElement('div')
+    pg.className = 'pager'; pg.innerHTML = '<button>‹ Previous</button><span></span><button>Next ›</button>'
+    const show = () => { a.forEach((x, j) => (x.hidden = j !== pj)); pg.children[1].textContent = `Project ${pj + 1} of ${a.length}` }
+    pg.children[0].onclick = () => { pj = (pj + a.length - 1) % a.length; show() }
+    pg.children[2].onclick = () => { pj = (pj + 1) % a.length; show() }
+    $('#pg').append(pg); show()
+  }
+}
+function openBook() {
+  if (open) return
+  renderPanel(); open = true; document.body.classList.add('open'); $('#back').hidden = false; pg = 0; updateFlip()
+  setTimeout(() => open && $('#panel').classList.add('show'), reduce ? 0 : 600)
+}
+function closeBook() {
+  open = false; document.body.classList.remove('open'); $('#back').hidden = true; $('#panel').classList.remove('show'); pg = 0; updateFlip()
+}
+function toggleQuick() {
+  quick = !quick
+  if (quick) { closeBook(); $('#quick').innerHTML = BOOKS.map((b) => `<section><h2>${b.title}</h2>${html[b.id]()}</section>`).join('') }
+  $('#quick').hidden = !quick
+  document.body.classList.toggle('qv', quick)
+  $('#qv').textContent = quick ? 'Back to shelf' : 'Quick view'
+}
+$('#ob').onclick = openBook
+$('#back').onclick = closeBook
+$('#qv').onclick = toggleQuick
+$('#fp').onclick = () => turn(-1)
+$('#fn').onclick = () => turn(1)
+
+const ray = new THREE.Raycaster(), v2 = new THREE.Vector2()
+const pick = (e) => {
+  v2.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+  ray.setFromCamera(v2, cam)
+  const hit = ray.intersectObjects(books.map((b) => b.g), true)[0]
+  return hit ? books.findIndex((b) => { let o = hit.object; while (o) { if (o === b.g) return true; o = o.parent } return false }) : -1
+}
+const pv = new THREE.Vector3()
+const pickFocus = (e) => {
+  v2.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+  ray.setFromCamera(v2, cam)
+  return ray.intersectObject(books[focus].g, true).length > 0
+}
+const spineX = () => { pv.set(books[focus].g.position.x - D * 0.5, books[focus].g.position.y, books[focus].g.position.z).project(cam); return (pv.x * 0.5 + 0.5) * innerWidth }
+const cv = renderer.domElement
+cv.style.touchAction = 'none'
+let down = null, acc = 0, lastW = 0
+cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, fx: e.clientX, moved: false } })
+addEventListener('pointermove', (e) => {
+  if (down) {
+    if (Math.abs(e.clientX - down.x) > 6) down.moved = true
+    if (!open && Math.abs(e.clientX - down.fx) > 70) { step(e.clientX < down.fx ? 1 : -1); down.fx = e.clientX }
+  } else if (e.target === cv) { if (open) cv.style.cursor = books[focus].N && pickFocus(e) ? 'pointer' : 'default'; else { hover = pick(e); cv.style.cursor = hover >= 0 ? 'pointer' : 'default' } }
+})
+addEventListener('pointerup', (e) => {
+  if (down && !down.moved && !quick) {
+    if (open) { if (books[focus].N && pickFocus(e)) turn(e.clientX > spineX() ? 1 : -1) }
+    else { const i = pick(e); if (i === focus) openBook(); else if (i >= 0) setFocus(i) }
+  }
+  down = null
+})
+addEventListener('wheel', (e) => {
+  if (open || quick) return
+  acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+  const now = Date.now()
+  if (Math.abs(acc) > 50 && now - lastW > 140) { step(acc > 0 ? 1 : -1); acc = 0; lastW = now }
+}, { passive: true })
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  const k = e.key
+  if (k === 'Escape') return open ? closeBook() : quick && toggleQuick()
+  if (k.toLowerCase() === 'q') return toggleQuick()
+  if (quick) return
+  if (open && books[focus].N && (k === 'ArrowRight' || k === 'ArrowLeft')) return turn(k === 'ArrowRight' ? 1 : -1)
+  if (k === 'ArrowRight') step(1)
+  else if (k === 'ArrowLeft') step(-1)
+  else if (k === 'Enter' && !open && document.activeElement === document.body) openBook()
+  else if (+k >= 1 && +k <= BOOKS.length) setFocus(+k - 1)
+})
+
+function size() {
+  renderer.setSize(innerWidth, innerHeight)
+  aspect = innerWidth / innerHeight
+  cam.aspect = aspect; cam.updateProjectionMatrix()
+  const Hh = innerHeight; vh = Math.max(((3 * Hh) / Math.max(Hh - 310, 220)) * 1.04, 5.4 / aspect)
+  dist = vh / (2 * Math.tan((cam.fov * Math.PI) / 360))
+  fit()
+}
+addEventListener('resize', size)
+
+let last = performance.now(), lastCov = 0
+function frame(now) {
+  const k = reduce ? 1 : 1 - Math.exp(-Math.min((now - last) / 1000, 0.05) * 6.5)
+  last = now
+  TM = now / 1000
+  if (!reduce && !quick && now - lastCov > 33) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
+  if (open && !quick && now - lastBg > 42) {
+    lastBg = now
+    const rc = bgc.getBoundingClientRect(), W = Math.max(2, Math.round(rc.width * 0.7)), V = Math.max(2, Math.round(rc.height * 0.7))
+    if (bgc.width !== W || bgc.height !== V) { bgc.width = W; bgc.height = V }
+    SCENES[focus](bgx, W, V, reduce ? 0 : now / 1000)
+    bgx.fillStyle = 'rgba(0,0,0,.4)'; bgx.fillRect(0, 0, W, V)
+    const vg = bgx.createRadialGradient(W / 2, V / 2, V * 0.3, W / 2, V / 2, V * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); bgx.fillStyle = vg; bgx.fillRect(0, 0, W, V)
+  }
+  openT += ((open ? 1 : 0) - openT) * k
+  let x = 0
+  books.forEach((o, i) => { const tw = i === focus ? D + 0.4 : o.t + GAP; o.w += (tw - o.w) * k; o.x = x + o.w / 2; x += o.w })
+  books.forEach((o, i) => {
+    const f = i === focus
+    o.ry += ((f ? -Math.PI / 2 : 0) - o.ry) * k
+    const tz = f ? 0.5 + openT * 0.5 - (o.t + CT) / 2 : -D / 2 + (hover === i && !open ? 0.18 : 0)
+    o.z += (tz - o.z) * k
+    const fl = f ? openT : 0
+    o.g.position.set(o.x, o.h / 2 - 1.5 + Math.sin(now / 900) * 0.07 * fl + fl * 0.15, o.z)
+    o.g.rotation.set(-0.24 * fl, o.ry + 0.34 * fl + (f ? S(now / 2400) * 0.05 * (1 - openT) : 0), Math.sin(now / 1300) * 0.025 * fl)
+    const A = -Math.PI * 0.93, base = o.t / 2, stk = o.N * 0.014
+    o.pivot.rotation.y = A * fl
+    o.pivot.position.x = base + stk + CT / 2 - stk * fl
+    o.sheets.forEach((sh, j) => {
+      sh.a += ((f && open && j < pg ? 1 : 0) - sh.a) * k
+      sh.sp.rotation.y = A * sh.a
+      sh.sp.position.x = base + 0.014 * (o.N - j) - 0.007 + (CT + 0.014 * (2 * j + 1) - 0.014 * o.N) * sh.a
+    })
+    const op = f ? 1 : Math.max(0, 1 - openT * 2.2)
+    o.mats.forEach((m) => (m.opacity = op)); o.g.visible = op > 0.01
+  })
+  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight
+  const free = x <= visW * 0.94 ? x / 2 : Math.max(visW / 2, Math.min(x - visW / 2, fx))
+  const pw = Math.min(innerWidth * 0.46, 600) + Math.min(Math.max(12, innerWidth * 0.03), 40)
+  const spreadX = fx - D / 2 + (wide ? visW * (1 + 0.4 * openT) * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
+  const cx = free + (spreadX - free) * openT
+  const cy = ((48 + openT * 17) / H0) * vh * (1 + 0.4 * openT) - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
+  cam.position.set(cx, cy, dist * (1 + 0.4 * openT)); cam.lookAt(cx, cy, 0)
+  sun.position.set(cx - 3, 7, 9); sun.target.position.set(cx, 0, -1)
+  ledge.position.x = cx; ledge.visible = openT < 0.3
+  wall.position.x = cx; wall.material.opacity = 0.16 * (1 - openT * 0.45)
+  renderer.render(scene, cam)
+  requestAnimationFrame(frame)
+}
+const go = () => { size(); applyTint(); requestAnimationFrame(frame) }
+Promise.all([document.fonts.load(`500 40px ${SERIF}`), document.fonts.load(`italic 40px ${SERIF}`), document.fonts.load(`20px ${MONO}`), document.fonts.load('400 40px "Instrument Serif"'), document.fonts.load('italic 40px "Instrument Serif"')]).then(go, go)
+'@
+W 'src/style.css' @'
+:root { --bg: #dedfd6; --ink: #17171a; --accent: #23418c; --paper: #f7f3e8; --serif: 'Fraunces Variable', Georgia, serif; --mono: 'JetBrains Mono Variable', ui-monospace, monospace; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--serif); }
+#app { position: fixed; inset: 0; } #app canvas { display: block; }
+.top, .sub { position: fixed; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; }
+.top { top: 0; height: 52px; font-size: 1.15rem; } .top nav { display: flex; gap: 8px; }
+.sub { top: 52px; height: 28px; border-top: 1px solid rgba(0, 0, 0, 0.18); font: 12px var(--mono); }
+button, a { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.btn, .pills > *, #tabs button { font: 12px var(--mono); border-radius: 999px; padding: 8px 14px; transition: background 0.25s, color 0.25s, transform 0.25s; }
+.btn { border: 1px solid var(--ink); display: inline-block; }
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn.solid, .pills .solid { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.solid:hover { filter: brightness(1.12); background: var(--accent); }
+.btn.off { border-style: dashed; opacity: 0.5; cursor: default; } .btn.off:hover { background: none; color: inherit; }
+.marquee { position: fixed; top: 84px; left: 0; right: 0; z-index: 2; overflow: hidden; pointer-events: none; height: 104px; transition: opacity 0.5s; }
+#mq { position: relative; display: flex; gap: 2.4rem; width: max-content; white-space: nowrap; font: 400 clamp(46px, 6.4vw, 92px)/1.05 'Instrument Serif', Georgia, serif; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#mq span { font-style: italic; opacity: 0.5; transition: opacity 0.5s; font-variation-settings: 'opsz' 144; }
+#mq span.on { font-style: normal; opacity: 1; }
+body.open .marquee, body.qv .marquee, body.qv .pills, body.qv #tabs { opacity: 0; pointer-events: none; }
+.pills { position: fixed; z-index: 3; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; gap: 8px; transition: opacity 0.4s; }
+body.open .pills { opacity: 0; pointer-events: none; }
+.pills > * { background: #f8f6ef; color: var(--ink); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.pills > *:hover { transform: translateY(-2px); background: #fff; } .pills .solid:hover { background: var(--accent); }
+#tabs { position: fixed; z-index: 6; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 5px; max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; background: rgba(247, 243, 232, 0.85); backdrop-filter: blur(10px); border-radius: 999px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); transition: opacity 0.4s; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { white-space: nowrap; } #tabs button:hover { background: rgba(0, 0, 0, 0.08); }
+#tabs button.on { background: var(--ink); color: var(--paper); }
+#panel { position: fixed; z-index: 4; top: 96px; bottom: 76px; right: clamp(12px, 3vw, 40px); width: min(46vw, 600px); padding: 24px 34px 30px; background: var(--paper); border-radius: 6px; box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.4); overflow-y: auto; opacity: 0; transform: translateX(28px); pointer-events: none; transition: opacity 0.5s, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#panel.show { opacity: 1; transform: none; pointer-events: auto; }
+.run { display: flex; justify-content: space-between; font: 11px var(--mono); opacity: 0.6; border-bottom: 1px solid rgba(0, 0, 0, 0.15); padding-bottom: 10px; margin-bottom: 18px; }
+.lbl { font: 11px/1.4 var(--mono); opacity: 0.65; margin: 14px 0 6px; }
+h2 { font-weight: 400; font-size: clamp(2rem, 4vw, 2.8rem); line-height: 1.1; margin-bottom: 14px; }
+h3 { font-weight: 400; font-size: 1.5rem; line-height: 1.2; margin: 10px 0 8px; }
+ul { padding-left: 1.1rem; } li { margin: 6px 0; } p { margin: 8px 0; }
+.lead { font-size: 1.2rem; line-height: 1.5; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.chips span { font: 11px var(--mono); border: 1px solid rgba(0, 0, 0, 0.3); border-radius: 99px; padding: 3px 9px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.shot, .photo { display: grid; place-items: center; border: 1px dashed rgba(0, 0, 0, 0.4); opacity: 0.6; font: 12px var(--mono); border-radius: 4px; aspect-ratio: 16/8; margin: 10px 0; }
+.photo { aspect-ratio: 4/3; max-width: 220px; margin: 14px 0; }
+article { padding-bottom: 14px; } article[hidden] { display: none; }
+dl div { padding: 10px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.12); } dt { font: 11px var(--mono); opacity: 0.65; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; } .stat.small { opacity: 0.65; }
+.stat ul { list-style: none; padding: 0; font-size: 0.85rem; } .big { font-size: 2.4rem; line-height: 1; margin: 4px 0; }
+.pager { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(0, 0, 0, 0.15); padding-top: 12px; margin-top: 8px; font: 12px var(--mono); }
+.pager button { color: var(--accent); padding: 6px 0; }
+#quick { position: fixed; inset: 80px 0 0; z-index: 5; overflow-y: auto; background: var(--paper); padding: 0 clamp(16px, 8vw, 120px) 80px; }
+#quick section { max-width: 760px; padding: 30px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.14); }
+@media (max-width: 800px) {
+  #panel { top: 48%; bottom: 70px; left: 8px; right: 8px; width: auto; padding: 18px 20px 24px; }
+  #tabs { left: 8px; right: 8px; transform: none; max-width: none; } .stats { grid-template-columns: 1fr; }
+}
+#flip { position: fixed; z-index: 5; left: 0; bottom: 92px; width: calc(100% - min(46vw, 600px) - 60px); display: none; justify-content: center; align-items: center; gap: 12px; font: 12px var(--mono); }
+body.open.pages #flip { display: flex; }
+@media (max-width: 800px) { #flip { width: 100%; bottom: auto; top: calc(48% - 46px); } }
+#mq span { font-variation-settings: normal; }
+#mq span::after { content: '(Book)'; font: 11px/1 var(--mono); font-style: normal; vertical-align: top; margin-left: 6px; opacity: 0.6; position: relative; top: 0.5em; }
+
+body { transition: background 0.8s, color 0.8s; }
+body.open { --ink: #f1e6d0; --paper: var(--tint); background: var(--tint); }
+body.open .sub { border-top-color: rgba(241, 230, 208, 0.3); }
+body.open .marquee { opacity: 1; }
+body.open #tabs { background: rgba(0, 0, 0, 0.4); } body.open #tabs button:hover { background: rgba(255, 255, 255, 0.12); }
+body.open #tabs button.on { background: #f1e6d0; color: var(--tint); }
+#bgc { position: fixed; z-index: 0; left: 22px; top: 205px; width: calc(100% - min(46vw, 600px) - 78px); height: calc(100% - 281px); border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity 0.7s; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6); }
+body.open #bgc { opacity: 1; }
+#panel { top: 205px; bottom: 76px; background: transparent; box-shadow: none; border-radius: 0; border-top: 1px solid rgba(241, 230, 208, 0.35); padding: 18px 8px 30px 24px; }
+#panel h2, #panel h3 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; }
+#panel h2 { font-size: clamp(2.6rem, 4.6vw, 4rem); line-height: 1; }
+body.open .run { border-bottom-color: rgba(241, 230, 208, 0.3); }
+body.open .chips span { border-color: rgba(241, 230, 208, 0.45); }
+body.open dl div, body.open .pager { border-color: rgba(241, 230, 208, 0.25); }
+body.open .shot, body.open .photo { border-color: rgba(241, 230, 208, 0.5); }
+body.open .btn.solid { background: #f1e6d0; color: var(--tint); border-color: #f1e6d0; }
+body.open .pager button { color: #f1e6d0; }
+@media (max-width: 800px) { #bgc { left: 8px; right: 8px; width: auto; top: 150px; height: 30%; } #panel { padding: 14px 16px 24px; } }
+'@
+npm run dev

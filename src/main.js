@@ -161,7 +161,7 @@ const titlePage = (b, i) => tex15(512, 768, (g, w, h) => {
 })
 const endpaper = (b) => {
   const t = tex(256, 256, (g, w, h) => {
-    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); g.fillStyle = b.c; g.globalAlpha = 0.55
+    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); g.fillStyle = b.c; g.globalAlpha = 0.2
     for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x + 16, y + 6); g.lineTo(x + 26, y + 16); g.lineTo(x + 16, y + 26); g.lineTo(x + 6, y + 16); g.fill() }
   })
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 7)
@@ -361,10 +361,10 @@ function frame(now) {
   const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight
   const free = x <= visW * 0.94 ? x / 2 : Math.max(visW / 2, Math.min(x - visW / 2, fx))
   const pw = Math.min(innerWidth * 0.46, 600) + Math.min(Math.max(12, innerWidth * 0.03), 40)
-  const spreadX = fx - D / 2 + (wide ? visW * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
+  const spreadX = fx - D / 2 + (wide ? visW * (1 + 0.4 * openT) * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cx = free + (spreadX - free) * openT
-  const cy = (48 / H0) * vh - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
-  cam.position.set(cx, cy, dist); cam.lookAt(cx, cy, 0)
+  const cy = ((48 + openT * 17) / H0) * vh * (1 + 0.4 * openT) - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
+  cam.position.set(cx, cy, dist * (1 + 0.4 * openT)); cam.lookAt(cx, cy, 0)
   sun.position.set(cx - 3, 7, 9); sun.target.position.set(cx, 0, -1)
   ledge.position.x = cx; ledge.visible = openT < 0.3
   wall.position.x = cx; wall.material.opacity = 0.16 * (1 - openT * 0.45)

@@ -84,3 +84,4 @@ body { background: color-mix(in srgb, var(--tint, #dedfd6) 14%, var(--bg)); }
 body.night::after { content: ''; position: fixed; inset: 0; background: rgba(12, 14, 40, 0.16); pointer-events: none; z-index: 2; transition: opacity 0.6s; }
 body.open::after { opacity: 0; }
 #tip { position: fixed; z-index: 9; pointer-events: none; font: 11px var(--mono); background: #17171a; color: #f1e6d0; padding: 6px 11px; border-radius: 999px; opacity: 0; transition: opacity 0.15s; white-space: nowrap; }
+body { background: var(--wallc, #dedfd6); }

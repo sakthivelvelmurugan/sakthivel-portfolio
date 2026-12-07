@@ -215,50 +215,95 @@ const prop = (o, draw, w, h) => {
   scene.add(m); PR.push(Object.assign(o, { m, t, last: 0 }))
 }
 const shade = (g, x, y, w) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x, y, w, 6, 0, 0, TAU); g.fill() }
-const frameDraw = (t1, t2) => (g, w, h) => {
-  g.fillStyle = '#b08a3e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4efe2'; g.fillRect(14, 14, w - 28, h - 28); g.fillStyle = '#17171a'; g.textAlign = 'center'
-  g.font = `${w * 0.05}px ${MONO}`; g.fillText('CERTIFICATE', w / 2, h * 0.28); g.font = `italic ${w * 0.085}px ${IT}`; g.fillText(t1, w / 2, h * 0.46)
-  g.font = `${w * 0.045}px ${MONO}`; g.fillText(t2, w / 2, h * 0.6); g.strokeStyle = '#b08a3e'; g.lineWidth = 3; circ(g, w / 2, h * 0.78, h * 0.08)
+const lg = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q }
+const WALLH = ['#cfe3d3', '#ecc9c2', '#c9d4ea', '#ecdcae', '#d9c4de', '#bddbe0', '#e0c7b0', '#cfcfd4']
+const WALLC = WALLH.map((c) => new THREE.Color(c))
+const wallTex = tex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h)
+  for (let k = 0; k < 14; k++) { const x = r(k) * w, y = r(k + 30) * h, q = g.createRadialGradient(x, y, 10, x, y, 260); q.addColorStop(0, 'rgba(0,0,0,.05)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }
+  for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(${k % 2 ? '0,0,0' : '255,255,255'},${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2) }
+  for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(0,0,0,.035)'; g.fillRect(x, 0, 2, 698); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + 2, 0, 1.5, 698) }
+  g.fillStyle = lg(g, 0, 235, 0, 290, 'rgba(0,0,0,.14)', 'rgba(0,0,0,0)'); g.fillRect(0, 235, w, 55); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 230, w, 5); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(0, 224, w, 4)
+  g.fillStyle = lg(g, 0, 704, 0, 790, 'rgba(0,0,0,.3)', 'rgba(0,0,0,0)'); g.fillRect(0, 704, w, 86)
+  g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(0, 770, w, 14); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(0, 766, w, 4)
+  for (let k = 0; k < 4; k++) { const x = k * 256 + 28; g.fillStyle = 'rgba(0,0,0,.03)'; g.fillRect(x, 804, 200, 190); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 3; g.strokeRect(x, 804, 200, 190); g.strokeStyle = 'rgba(255,255,255,.8)'; g.strokeRect(x + 4, 808, 200, 190) }
+}, 1)
+wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.set(12, 1)
+const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: WALLC[0].clone(), transparent: true })
+const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 8), wallMat); wallMesh.position.set(3, 0, -2.4); scene.add(wallMesh)
+;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; scene.add(b) })
+const frameDraw = (t1, t2, t3) => (g, w, h) => {
+  const cx = (w - 6) / 2; g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(7, 11, w - 6, h - 6)
+  g.fillStyle = lg(g, 0, 0, w, h, '#e0bd66', '#8f6a2a', '#edd085'); g.fillRect(0, 0, w - 6, h - 8); g.fillStyle = '#6e4f1c'; g.fillRect(10, 10, w - 26, h - 28)
+  g.fillStyle = '#f7f2e4'; g.fillRect(15, 15, w - 36, h - 38); g.strokeStyle = '#b08a3e'; g.lineWidth = 2; g.strokeRect(24, 24, w - 54, h - 56); g.lineWidth = 0.8; g.strokeRect(28, 28, w - 62, h - 64)
+  g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `${w * 0.034}px ${MONO}`; g.fillText('CERTIFICATE OF ACHIEVEMENT', cx, h * 0.24)
+  g.font = `italic ${w * 0.1}px ${IT}`; g.fillText('Sakthivel V', cx, h * 0.4); g.font = `${w * 0.03}px ${MONO}`; g.fillText('has successfully completed', cx, h * 0.5)
+  g.font = `600 ${w * 0.06}px ${SERIF}`; g.fillText(t1, cx, h * 0.6); g.font = `${w * 0.032}px ${MONO}`; g.fillText(t2 + ' · ' + t3, cx, h * 0.68)
+  g.strokeStyle = '#17171a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(w * 0.2, h * 0.84); g.bezierCurveTo(w * 0.28, h * 0.74, w * 0.3, h * 0.9, w * 0.4, h * 0.8); g.stroke()
+  g.fillStyle = '#a3282c'; g.beginPath(); g.moveTo(w * 0.64, h * 0.8); g.lineTo(w * 0.6, h * 0.93); g.lineTo(w * 0.65, h * 0.9); g.lineTo(w * 0.68, h * 0.93); g.lineTo(w * 0.7, h * 0.8); g.fill(); g.fillStyle = lg(g, w * 0.6, h * 0.7, w * 0.72, h * 0.85, '#f0d68c', '#a9822f'); g.beginPath(); g.arc(w * 0.67, h * 0.77, w * 0.055, 0, TAU); g.fill()
 }
 const B0 = -1.5
-prop({ side: 0, ax: -1.3, y: B0 + 0.58, z: -0.5, anim: 1, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
-  shade(g, w / 2, h - 8, w * 0.32); g.fillStyle = '#b5683f'; g.beginPath(); g.moveTo(w * 0.28, h * 0.66); g.lineTo(w * 0.72, h * 0.66); g.lineTo(w * 0.64, h - 12); g.lineTo(w * 0.36, h - 12); g.fill(); g.fillStyle = '#9a5632'; g.fillRect(w * 0.26, h * 0.62, w * 0.48, h * 0.06)
-  for (let k = 0; k < 9; k++) { g.save(); g.translate(w / 2, h * 0.62); g.rotate((k - 4) * 0.28 + 0.05 * S(TM * 1.2 + k)); g.fillStyle = k % 2 ? '#3f7a4f' : '#2f6a42'; g.beginPath(); g.ellipse(0, -h * (0.22 + 0.05 * (k % 3)), w * 0.07, h * (0.2 + 0.04 * (k % 3)), 0, 0, TAU); g.fill(); g.restore() }
-}, 0.8, 1.16)
-prop({ side: 0, ax: -0.5, y: B0 + 0.37, z: -0.5, anim: 1, go: () => { setFocus(4); openBook() }, tip: '1st place, RRR Contest: open Arena' }, (g, w, h) => {
-  shade(g, w / 2, h - 7, w * 0.34); const F = foil(g, 'gold', w, h, TM * 0.5); g.fillStyle = g.strokeStyle = F; g.lineWidth = w * 0.05
+prop({ side: 0, ax: -1.45, y: B0 + 0.74, z: -0.5, anim: 1, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
+  shade(g, w / 2, h - 8, w * 0.34)
+  for (let k = 0; k < 11; k++) {
+    const L = h * (0.34 + 0.12 * r(k + 2)), wd = w * 0.09
+    g.save(); g.translate(w / 2, h * 0.62); g.rotate((k - 5) * 0.27 + 0.05 * S(TM * 1.1 + k)); g.fillStyle = lg(g, 0, 0, 0, -L, '#1d5436', '#58a46a')
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-wd, -L * 0.4, -wd * 0.6, -L * 0.8, 0, -L); g.bezierCurveTo(wd * 0.6, -L * 0.8, wd, -L * 0.4, 0, 0); g.fill()
+    g.fillStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.moveTo(0, -L); g.bezierCurveTo(wd * 0.6, -L * 0.8, wd, -L * 0.4, 0, 0); g.fill()
+    g.strokeStyle = 'rgba(8,40,24,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -L * 0.92); g.stroke(); g.restore()
+  }
+  g.fillStyle = lg(g, w * 0.3, 0, w * 0.7, 0, '#8a4627', '#dc8d60', '#8a4627'); g.beginPath(); g.moveTo(w * 0.3, h * 0.71); g.lineTo(w * 0.7, h * 0.71); g.lineTo(w * 0.63, h - 12); g.lineTo(w * 0.37, h - 12); g.fill()
+  g.beginPath(); g.roundRect(w * 0.26, h * 0.62, w * 0.48, h * 0.09, 6); g.fill(); g.fillStyle = '#3b2a1f'; g.beginPath(); g.ellipse(w / 2, h * 0.625, w * 0.22, 4, 0, 0, TAU); g.fill()
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(w * 0.27, h * 0.7, w * 0.46, 3); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(w * 0.33, h * 0.73, 4, h * 0.2)
+}, 1, 1.45)
+prop({ side: 0, ax: -0.5, y: B0 + 0.48, z: -0.5, anim: 1, go: () => { setFocus(4); openBook() }, tip: '1st place, RRR Contest: open Arena' }, (g, w, h) => {
+  shade(g, w / 2, h - 7, w * 0.38); const F = foil(g, 'gold', w, h, TM * 0.5); g.fillStyle = g.strokeStyle = F; g.lineWidth = w * 0.05
   g.beginPath(); g.moveTo(w * 0.24, h * 0.1); g.lineTo(w * 0.76, h * 0.1); g.bezierCurveTo(w * 0.76, h * 0.42, w * 0.6, h * 0.5, w * 0.56, h * 0.52); g.lineTo(w * 0.44, h * 0.52); g.bezierCurveTo(w * 0.4, h * 0.5, w * 0.24, h * 0.42, w * 0.24, h * 0.1); g.fill()
-  g.beginPath(); g.arc(w * 0.2, h * 0.2, w * 0.1, Math.PI * 0.5, Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(w * 0.8, h * 0.2, w * 0.1, -Math.PI * 0.5, Math.PI * 0.5); g.stroke()
-  g.fillRect(w * 0.45, h * 0.52, w * 0.1, h * 0.14); g.fillRect(w * 0.3, h * 0.66, w * 0.4, h * 0.07); g.fillStyle = '#5b4220'; g.fillRect(w * 0.24, h * 0.73, w * 0.52, h * 0.1); g.fillStyle = '#fff3cf'; star(g, w / 2, h * 0.26, w * 0.1, w * 0.045)
-}, 0.5, 0.74)
-prop({ side: 1, ax: 0.5, y: B0 + 0.3, z: -0.5, anim: 1, go: () => setFocus(7), tip: 'Chai? Say hello' }, (g, w, h) => {
-  shade(g, w * 0.45, h - 6, w * 0.34); g.fillStyle = '#f1e8d6'; g.beginPath(); g.roundRect(w * 0.14, h * 0.38, w * 0.62, h * 0.56, 10); g.fill()
-  g.strokeStyle = '#f1e8d6'; g.lineWidth = w * 0.07; g.beginPath(); g.arc(w * 0.78, h * 0.62, w * 0.14, -Math.PI / 2, Math.PI / 2); g.stroke()
-  g.fillStyle = '#4a2c1a'; g.beginPath(); g.ellipse(w * 0.45, h * 0.4, w * 0.31, 5, 0, 0, TAU); g.fill(); g.fillStyle = '#c0553c'; g.fillRect(w * 0.14, h * 0.7, w * 0.62, h * 0.05)
-  g.lineWidth = 3; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(110,100,90,${0.5 - k * 0.08})`; g.beginPath(); for (let y = h * 0.34; y > h * 0.02; y -= 5) g.lineTo(w * (0.3 + k * 0.15) + 6 * S(y * 0.09 + TM * 2.2 + k * 1.7), y); g.stroke() }
-}, 0.5, 0.6)
-prop({ side: 1, ax: 1.45, y: B0 + 0.75, z: -0.5, anim: 1, go: () => { lampOn = !lampOn; document.body.classList.toggle('night', lampOn) }, tip: 'Toggle the lamp' }, (g, w, h) => {
-  shade(g, w * 0.3, h - 8, w * 0.22); g.strokeStyle = '#8f6f3c'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(w * 0.3, h - 14); g.lineTo(w * 0.4, h * 0.5); g.lineTo(w * 0.62, h * 0.24); g.stroke()
-  g.fillStyle = '#3a3a40'; g.beginPath(); g.ellipse(w * 0.3, h - 10, w * 0.2, 7, 0, 0, TAU); g.fill()
-  const gr = g.createLinearGradient(w * 0.5, h * 0.3, w * 0.2, h); gr.addColorStop(0, `rgba(255,220,140,${lampOn ? 0.5 + 0.06 * S(TM * 3) : 0.07})`); gr.addColorStop(1, 'rgba(255,220,140,0)')
-  g.fillStyle = gr; g.beginPath(); g.moveTo(w * 0.5, h * 0.3); g.lineTo(w * 0.78, h * 0.32); g.lineTo(w * 0.05, h); g.lineTo(-w * 0.1, h); g.fill()
-  g.fillStyle = '#d9c9a3'; g.beginPath(); g.moveTo(w * 0.5, h * 0.2); g.lineTo(w * 0.78, h * 0.12); g.lineTo(w * 0.86, h * 0.3); g.lineTo(w * 0.52, h * 0.34); g.closePath(); g.fill()
-  g.fillStyle = lampOn ? '#ffe9a8' : '#b8a98a'; g.beginPath(); g.ellipse(w * 0.69, h * 0.32, w * 0.17, 5, 0.1, 0, TAU); g.fill()
-}, 0.9, 1.5)
-prop({ side: 1, ax: 1.6, y: 0.6, z: -2.2, anim: 1, go: () => setFocus(7), tip: 'Coimbatore time (IST)' }, (g, w) => {
-  const c = w / 2, R = w * 0.46; g.fillStyle = '#f4efe2'; g.strokeStyle = '#17171a'; g.lineWidth = 7; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill(); g.stroke(); g.lineWidth = 3
-  for (let k = 0; k < 12; k++) { const a = (k * TAU) / 12; g.beginPath(); g.moveTo(c + R * 0.82 * C(a), c + R * 0.82 * S(a)); g.lineTo(c + R * 0.92 * C(a), c + R * 0.92 * S(a)); g.stroke() }
+  g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(w * 0.36, h * 0.25, w * 0.03, h * 0.11, 0.12, 0, TAU); g.fill()
+  g.strokeStyle = F; g.beginPath(); g.arc(w * 0.2, h * 0.2, w * 0.1, Math.PI * 0.5, Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(w * 0.8, h * 0.2, w * 0.1, -Math.PI * 0.5, Math.PI * 0.5); g.stroke()
+  g.fillStyle = F; g.fillRect(w * 0.45, h * 0.52, w * 0.1, h * 0.12); g.beginPath(); g.ellipse(w / 2, h * 0.58, w * 0.09, h * 0.02, 0, 0, TAU); g.fill(); g.fillRect(w * 0.3, h * 0.64, w * 0.4, h * 0.06)
+  g.fillStyle = lg(g, 0, h * 0.7, 0, h * 0.86, '#4c3b2b', '#251c14'); g.fillRect(w * 0.2, h * 0.7, w * 0.6, h * 0.15); g.fillStyle = F; g.fillRect(w * 0.31, h * 0.74, w * 0.38, h * 0.07)
+  g.fillStyle = '#3a2a10'; g.font = `700 ${w * 0.075}px ${MONO}`; g.textAlign = 'center'; g.fillText('1ST', w / 2, h * 0.79)
+  g.strokeStyle = 'rgba(60,40,10,.55)'; g.lineWidth = 1.5; circ(g, w / 2, h * 0.26, w * 0.13); g.fillStyle = '#fff3cf'; star(g, w / 2, h * 0.26, w * 0.09, w * 0.04)
+}, 0.62, 0.92)
+prop({ side: 1, ax: 0.5, y: B0 + 0.38, z: -0.5, anim: 1, go: () => setFocus(7), tip: 'Chai? Say hello' }, (g, w, h) => {
+  shade(g, w * 0.45, h - 6, w * 0.4); g.fillStyle = lg(g, 0, h - 20, 0, h - 6, '#e4dccb', '#b9b09b'); g.beginPath(); g.ellipse(w * 0.45, h - 12, w * 0.42, 7, 0, 0, TAU); g.fill()
+  g.strokeStyle = '#e9e1cf'; g.lineWidth = w * 0.08; g.beginPath(); g.arc(w * 0.78, h * 0.62, w * 0.14, -Math.PI / 2, Math.PI / 2); g.stroke()
+  g.fillStyle = lg(g, w * 0.14, 0, w * 0.76, 0, '#cbc2ae', '#f8f1e2', '#c3baa6'); g.beginPath(); g.roundRect(w * 0.14, h * 0.38, w * 0.62, h * 0.5, 12); g.fill()
+  g.fillStyle = '#c0553c'; g.fillRect(w * 0.14, h * 0.6, w * 0.62, h * 0.05); for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(w * (0.22 + k * 0.08), h * 0.74, 3, 0, TAU); g.fill() }
+  g.fillStyle = '#4a2c1a'; g.beginPath(); g.ellipse(w * 0.45, h * 0.4, w * 0.31, 6, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,230,190,.3)'; g.beginPath(); g.ellipse(w * 0.38, h * 0.395, w * 0.12, 2, 0, 0, TAU); g.fill()
+  g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(w * 0.2, h * 0.45, 4, h * 0.3)
+  g.lineWidth = 3; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(110,100,90,${0.5 - k * 0.08})`; g.beginPath(); for (let y = h * 0.34; y > h * 0.02; y -= 5) g.lineTo(w * (0.3 + k * 0.15) + 7 * S(y * 0.09 + TM * 2.2 + k * 1.7), y); g.stroke() }
+}, 0.6, 0.72)
+prop({ side: 1, ax: 1.5, y: B0 + 0.9, z: -0.5, anim: 1, go: () => { lampOn = !lampOn; document.body.classList.toggle('night', lampOn) }, tip: 'Toggle the lamp' }, (g, w, h) => {
+  shade(g, w * 0.3, h - 8, w * 0.24); const br = lg(g, 0, 0, w, 0, '#7e5f2e', '#e2c27a', '#7e5f2e')
+  const gr = g.createLinearGradient(w * 0.5, h * 0.3, w * 0.15, h); gr.addColorStop(0, `rgba(255,222,150,${lampOn ? 0.55 + 0.06 * S(TM * 3) : 0.06})`); gr.addColorStop(1, 'rgba(255,222,150,0)')
+  g.fillStyle = gr; g.beginPath(); g.moveTo(w * 0.5, h * 0.3); g.lineTo(w * 0.8, h * 0.32); g.lineTo(w * 0.1, h); g.lineTo(-w * 0.15, h); g.fill()
+  if (lampOn) { g.fillStyle = 'rgba(255,240,200,.8)'; for (let k = 0; k < 14; k++) { g.beginPath(); g.arc(w * (0.2 + 0.45 * r(k)) + 4 * S(TM + k), h * (0.4 + 0.5 * ((r(k + 9) + TM * 0.03) % 1)), 1.4, 0, TAU); g.fill() } }
+  g.fillStyle = lg(g, w * 0.1, 0, w * 0.5, 0, '#2a2a30', '#55555d', '#2a2a30'); g.beginPath(); g.ellipse(w * 0.3, h - 10, w * 0.22, 8, 0, 0, TAU); g.fill()
+  g.lineCap = 'round'; g.strokeStyle = br; g.lineWidth = 8; g.beginPath(); g.moveTo(w * 0.3, h - 14); g.lineTo(w * 0.42, h * 0.52); g.lineTo(w * 0.66, h * 0.26); g.stroke()
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w * 0.34, h * 0.7); g.lineTo(w * 0.4, h * 0.56); g.stroke(); g.fillStyle = '#c9a85e'; for (const [a, b] of [[0.3, h - 14], [0.42, h * 0.52], [0.66, h * 0.26]]) { g.beginPath(); g.arc(w * a, b, 7, 0, TAU); g.fill() }
+  g.fillStyle = lg(g, w * 0.5, 0, w * 0.9, 0, '#e8d9b2', '#b6a273'); g.beginPath(); g.moveTo(w * 0.52, h * 0.2); g.lineTo(w * 0.8, h * 0.12); g.lineTo(w * 0.9, h * 0.31); g.lineTo(w * 0.54, h * 0.35); g.closePath(); g.fill()
+  const bg = g.createRadialGradient(w * 0.7, h * 0.33, 2, w * 0.7, h * 0.33, w * 0.2); bg.addColorStop(0, lampOn ? 'rgba(255,248,210,1)' : 'rgba(190,175,140,1)'); bg.addColorStop(1, lampOn ? 'rgba(255,220,140,0)' : 'rgba(190,175,140,0)'); g.fillStyle = bg; g.beginPath(); g.ellipse(w * 0.7, h * 0.33, w * 0.2, 9, 0.1, 0, TAU); g.fill()
+}, 1.1, 1.8)
+prop({ side: 1, ax: 1.7, y: 0.6, z: -2.2, anim: 1, go: () => setFocus(7), tip: 'Coimbatore time (IST)' }, (g, w) => {
+  const c = w / 2, R = w * 0.46; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c + 5, c + 8, R + 4, 0, TAU); g.fill()
+  g.fillStyle = lg(g, 0, 0, w, w, '#e2c27a', '#7e5f2e', '#d8b866'); g.beginPath(); g.arc(c, c, R + 4, 0, TAU); g.fill(); g.fillStyle = '#f6f1e3'; g.beginPath(); g.arc(c, c, R - 8, 0, TAU); g.fill()
+  g.strokeStyle = '#17171a'; g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `600 ${w * 0.075}px ${SERIF}`
+  for (let k = 0; k < 60; k++) { const a = (k * TAU) / 60, big = k % 5 === 0; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(c + (R - 12) * C(a), c + (R - 12) * S(a)); g.lineTo(c + (R - (big ? 26 : 19)) * C(a), c + (R - (big ? 26 : 19)) * S(a)); g.stroke() }
+  for (let k = 1; k <= 12; k++) { const a = (k * TAU) / 12 - Math.PI / 2; g.fillText(String(k), c + R * 0.66 * C(a), c + R * 0.66 * S(a) + w * 0.026) }
+  g.font = `${w * 0.032}px ${MONO}`; g.fillText('SAKTHIVEL & CO.', c, c - R * 0.3); g.fillText('COIMBATORE · IST', c, c + R * 0.38)
   const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })), sc = n.getSeconds() + (Date.now() % 1000) / 1000, mi = n.getMinutes() + sc / 60, hr = (n.getHours() % 12) + mi / 60
-  const hand = (a, l, wd, col) => { g.strokeStyle = col; g.lineWidth = wd; g.lineCap = 'round'; g.beginPath(); g.moveTo(c, c); g.lineTo(c + l * S(a), c - l * C(a)); g.stroke() }
-  hand((hr * TAU) / 12, R * 0.5, 7, '#17171a'); hand((mi * TAU) / 60, R * 0.75, 5, '#17171a'); hand((sc * TAU) / 60, R * 0.85, 2.5, '#c0392b')
-  g.fillStyle = '#17171a'; g.font = `600 ${w * 0.06}px ${MONO}`; g.textAlign = 'center'; g.fillText('IST', c, c + R * 0.45)
-}, 0.9, 0.9)
-prop({ side: 0, ax: -1.45, y: 0.7, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Programming in Java', 'NPTEL · Gold Elite'), 0.95, 0.7)
-prop({ side: 0, ax: -0.55, y: 0.85, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Deep Learning', 'NVIDIA'), 0.55, 0.75)
+  const hand = (a, l, wd, col, t = 0) => { g.save(); g.translate(c + 3, c + 4); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = wd; g.lineCap = 'round'; g.beginPath(); g.moveTo(-t * S(a), t * C(a)); g.lineTo(l * S(a), -l * C(a)); g.stroke(); g.restore(); g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(c - t * S(a), c + t * C(a)); g.lineTo(c + l * S(a), c - l * C(a)); g.stroke() }
+  hand((hr * TAU) / 12, R * 0.48, 8, '#17171a', 10); hand((mi * TAU) / 60, R * 0.72, 5.5, '#17171a', 12); hand((sc * TAU) / 60, R * 0.8, 2.4, '#c0392b', 22)
+  g.fillStyle = '#c0392b'; g.beginPath(); g.arc(c, c, 7, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, R - 12, -2.6, -1.6); g.stroke()
+}, 1.1, 1.1)
+prop({ side: 0, ax: -1.55, y: 0.78, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Programming in Java', 'NPTEL Gold Elite · 90%', '2025'), 1.25, 0.92)
+prop({ side: 0, ax: -0.5, y: 0.92, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Deep Learning', 'NVIDIA', '2026'), 0.78, 1.02)
 const bgc = $('#bgc'), bgx = bgc.getContext('2d')
 let lastBg = 0
 const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0c2a31', '#3a2010', '#131316']
-const applyTint = () => document.body.style.setProperty('--tint', TINT[focus])
+const applyTint = () => { document.body.style.setProperty('--tint', TINT[focus]); document.body.style.setProperty('--wallc', WALLH[focus]) }
 const MQ = $('#mq'), TABS = $('#tabs')
 const LAB = ['(Intro)', '(Intern)', '(4 builds)', '(Stack)', '(1814)', '(8.26)', '(4)', '(Open)']
 MQ.innerHTML = BOOKS.map((b, i) => `<span data-l="${LAB[i]}">${b.title}</span>`).join('')
@@ -424,6 +469,7 @@ function frame(now) {
   const cy = ((40 + openT * 25) / H0) * vh * (1 + 0.4 * openT) - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
   cam.position.set(cx, cy, dist * (1 + 0.4 * openT)); cam.lookAt(cx, cy, 0)
   if (mqC[focus]) { pv.copy(books[focus].g.position).project(cam); MQ.style.transform = `translateX(${(pv.x * 0.5 + 0.5) * innerWidth - mqC[focus]}px)` }
+  wallMat.color.lerp(WALLC[focus], k * 0.5); wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
   PR.forEach((o) => {
     o.m.position.set(o.side ? x + o.ax : o.ax, o.y, o.z)
     o.m.visible = aspect > 1.1 && !quick && openT < 0.99; o.m.material.opacity = 1 - openT

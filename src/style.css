@@ -85,3 +85,20 @@ body.night::after { content: ''; position: fixed; inset: 0; background: rgba(12,
 body.open::after { opacity: 0; }
 #tip { position: fixed; z-index: 9; pointer-events: none; font: 11px var(--mono); background: #17171a; color: #f1e6d0; padding: 6px 11px; border-radius: 999px; opacity: 0; transition: opacity 0.15s; white-space: nowrap; }
 body { background: var(--wallc, #dedfd6); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr-only:focus-within { position: fixed; left: 50%; top: 62px; transform: translateX(-50%); width: auto; height: auto; clip: auto; z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 94vw; padding: 8px; background: #17171a; border-radius: 14px; }
+.sr-only button { color: #f1e6d0; font: 12px var(--mono); padding: 6px 10px; border: 1px solid rgba(241, 230, 208, 0.5); border-radius: 999px; }
+body.open .pills, body.qv .pills, body.qv #tabs { visibility: hidden; }
+#panel:not(.show) { visibility: hidden; }
+body.open :focus-visible { outline-color: #f1e6d0; }
+#panel, #quick, .sheet { scrollbar-width: thin; scrollbar-color: rgba(128, 118, 100, 0.55) transparent; }
+body.open #panel { scrollbar-color: rgba(241, 230, 208, 0.45) transparent; }
+#back { white-space: nowrap; }
+@media (max-width: 800px) {
+  .sub span { max-width: 52vw; }
+  #bgc { left: 8px; right: 8px; width: auto; top: 150px; height: 26%; }
+  #panel { top: calc(150px + 26% + 12px); left: 8px; right: 8px; width: auto; bottom: 74px; padding: 14px 14px 20px; }
+  body.pages #panel { bottom: 122px; }
+  #flip { width: 100%; top: auto; bottom: 74px; }
+}

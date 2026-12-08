@@ -7,6 +7,7 @@ import '@fontsource/instrument-serif/400-italic.css'
 import './style.css'
 import { BOOKS, html } from './data.js'
 
+if (window.__nogl) { document.body.innerHTML = '<main style="max-width:560px;margin:12vh auto;padding:0 20px;font:16px/1.6 Georgia,serif"><h1>Sakthivel V</h1><p>Full-stack developer. Your browser cannot show the 3D portfolio, so here are the essentials.</p><p><a href="/Sakthivel_Resume.pdf">Resume</a> · <a href="mailto:sakthivelvelmurugan2328@gmail.com">Email</a> · <a href="https://github.com/sakthivelvelmurugan">GitHub</a> · <a href="https://www.linkedin.com/in/sakthivelvelmurugan/">LinkedIn</a></p></main>'; throw new Error('WebGL unavailable') }
 const $ = (s) => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const SERIF = '"Fraunces Variable", Georgia, serif', MONO = '"JetBrains Mono Variable", monospace'
@@ -150,7 +151,7 @@ const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
   SPINE[i](g, w, h, L, b)
   const v = g.createLinearGradient(0, 0, w, 0); v.addColorStop(0, 'rgba(0,0,0,.38)'); v.addColorStop(0.14, 'rgba(0,0,0,0)'); v.addColorStop(0.86, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, w, h)
 }, 2)
-const tex15 = (w, h, d) => tex(w, h, d, 1.5)
+const tex15 = (w, h, d) => tex(w, h, d, 1.25)
 const titlePage = (b, i) => tex15(512, 768, (g, w, h) => {
   g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h)
   for (let k = 0; k < 1800; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4) }
@@ -300,6 +301,8 @@ prop({ side: 1, ax: 1.7, y: 0.6, z: -2.2, anim: 1, go: () => setFocus(7), tip: '
 }, 1.1, 1.1)
 prop({ side: 0, ax: -1.55, y: 0.78, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Programming in Java', 'NPTEL Gold Elite · 90%', '2025'), 1.25, 0.92)
 prop({ side: 0, ax: -0.5, y: 0.92, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Deep Learning', 'NVIDIA', '2026'), 0.78, 1.02)
+const pn = document.createElement('nav'); pn.className = 'sr-only'; pn.setAttribute('aria-label', 'Shelf objects')
+PR.forEach((o) => { const b = document.createElement('button'); b.textContent = o.tip; b.onclick = () => o.go(); pn.append(b) }); document.body.append(pn)
 const bgc = $('#bgc'), bgx = bgc.getContext('2d')
 let lastBg = 0
 const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0c2a31', '#3a2010', '#131316']
@@ -310,9 +313,8 @@ MQ.innerHTML = BOOKS.map((b, i) => `<span data-l="${LAB[i]}">${b.title}</span>`)
 TABS.innerHTML = BOOKS.map((b, i) => `<button data-i="${i}">${b.title}</button>`).join('')
 TABS.onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) setFocus(+i) }
 function fit() {
-  const s = MQ.children[focus]
   ;[...MQ.children].forEach((e, i) => e.classList.toggle('on', i === focus))
-  ;[...TABS.children].forEach((e, i) => e.classList.toggle('on', i === focus))
+  ;[...TABS.children].forEach((e, i) => { e.classList.toggle('on', i === focus); e.setAttribute('aria-current', i === focus ? 'true' : 'false') })
   TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
   mqC = [...MQ.children].map((e) => e.offsetLeft + e.offsetWidth / 2)
 }
@@ -448,8 +450,8 @@ function frame(now) {
     const tz = f ? 0.1 + openT * 0.5 - (o.t + CT) / 2 : -D / 2 + (hover === i && !open ? 0.18 : 0)
     o.z += (tz - o.z) * k
     const fl = f ? openT : 0
-    o.g.position.set(o.x, o.h / 2 - 1.5 + Math.sin(now / 900) * 0.07 * fl + fl * 0.15, o.z)
-    o.g.rotation.set(-0.24 * fl, o.ry + 0.34 * fl + (f ? S(now / 2400) * 0.05 * (1 - openT) : 0), Math.sin(now / 1300) * 0.025 * fl)
+    o.g.position.set(o.x, o.h / 2 - 1.5 + (reduce ? 0 : Math.sin(now / 900) * 0.07) * fl + fl * 0.15, o.z)
+    o.g.rotation.set(-0.24 * fl, o.ry + 0.34 * fl + (f && !reduce ? S(now / 2400) * 0.05 * (1 - openT) : 0), (reduce ? 0 : Math.sin(now / 1300) * 0.025) * fl)
     const A = -Math.PI * 0.93, base = o.t / 2, stk = o.N * 0.014
     o.pivot.rotation.y = A * fl
     o.pivot.position.x = base + stk + CT / 2 - stk * fl
@@ -461,19 +463,19 @@ function frame(now) {
     const op = f ? 1 : Math.max(0, 1 - openT * 2.2)
     o.mats.forEach((m) => (m.opacity = op)); o.g.visible = op > 0.01
   })
-  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight
+  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (aspect > 0.9 ? 0.4 : 0.8) * openT
   const free = x <= visW * 0.94 ? x / 2 + (fx - x / 2) * 0.35 : Math.max(visW / 2, Math.min(x - visW / 2, fx))
   const pw = Math.min(innerWidth * 0.46, 600) + Math.min(Math.max(12, innerWidth * 0.03), 40)
-  const spreadX = fx - D / 2 + (wide ? visW * (1 + 0.4 * openT) * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
+  const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cx = free + (spreadX - free) * openT
-  const cy = ((40 + openT * 25) / H0) * vh * (1 + 0.4 * openT) - (wide ? 0 : ((openT * Math.max(0, H0 * 0.5 - (160 + 0.48 * H0) / 2)) / H0) * vh)
-  cam.position.set(cx, cy, dist * (1 + 0.4 * openT)); cam.lookAt(cx, cy, 0)
+  const cy = ((40 + openT * 25) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 150)) / H0) * vh * zf)
+  cam.position.set(cx, cy, dist * zf); cam.lookAt(cx, cy, 0)
   if (mqC[focus]) { pv.copy(books[focus].g.position).project(cam); MQ.style.transform = `translateX(${(pv.x * 0.5 + 0.5) * innerWidth - mqC[focus]}px)` }
   wallMat.color.lerp(WALLC[focus], k * 0.5); wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
   PR.forEach((o) => {
     o.m.position.set(o.side ? x + o.ax : o.ax, o.y, o.z)
     o.m.visible = aspect > 1.1 && !quick && openT < 0.99; o.m.material.opacity = 1 - openT
-    if (o.anim && o.m.visible && now - o.last > 33) { o.last = now; const U = o.t.userData; U.draw(U.g, U.w, U.h); o.t.needsUpdate = true }
+    if (!reduce && o.anim && o.m.visible && now - o.last > 33) { o.last = now; const U = o.t.userData; U.draw(U.g, U.w, U.h); o.t.needsUpdate = true }
   })
   sun.position.set(cx - 3, 5, 10); sun.target.position.set(cx, 0, -1)
   ledge.position.x = cx; ledge.visible = openT < 0.3

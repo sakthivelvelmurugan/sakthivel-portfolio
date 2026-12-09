@@ -163,7 +163,7 @@ const titlePage = (b, i) => tex15(512, 768, (g, w, h) => {
 })
 const endpaper = (b) => {
   const t = tex(256, 256, (g, w, h) => {
-    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); g.fillStyle = b.c; g.globalAlpha = 0.2
+    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); g.fillStyle = b.c; g.globalAlpha = 0.07
     for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x + 16, y + 6); g.lineTo(x + 26, y + 16); g.lineTo(x + 16, y + 26); g.lineTo(x + 6, y + 16); g.fill() }
   })
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 7)
@@ -232,7 +232,8 @@ const wallTex = tex(1024, 1024, (g, w, h) => {
 wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.set(12, 1)
 const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: WALLC[0].clone(), transparent: true })
 const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 8), wallMat); wallMesh.position.set(3, 0, -2.4); scene.add(wallMesh)
-;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; scene.add(b) })
+const BR = []
+;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; scene.add(b); BR.push(b) })
 const frameDraw = (t1, t2, t3) => (g, w, h) => {
   const cx = (w - 6) / 2; g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(7, 11, w - 6, h - 6)
   g.fillStyle = lg(g, 0, 0, w, h, '#e0bd66', '#8f6a2a', '#edd085'); g.fillRect(0, 0, w - 6, h - 8); g.fillStyle = '#6e4f1c'; g.fillRect(10, 10, w - 26, h - 28)
@@ -244,7 +245,7 @@ const frameDraw = (t1, t2, t3) => (g, w, h) => {
   g.fillStyle = '#a3282c'; g.beginPath(); g.moveTo(w * 0.64, h * 0.8); g.lineTo(w * 0.6, h * 0.93); g.lineTo(w * 0.65, h * 0.9); g.lineTo(w * 0.68, h * 0.93); g.lineTo(w * 0.7, h * 0.8); g.fill(); g.fillStyle = lg(g, w * 0.6, h * 0.7, w * 0.72, h * 0.85, '#f0d68c', '#a9822f'); g.beginPath(); g.arc(w * 0.67, h * 0.77, w * 0.055, 0, TAU); g.fill()
 }
 const B0 = -1.5
-prop({ side: 0, ax: -1.45, y: B0 + 0.74, z: -0.5, anim: 1, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
+prop({ side: 0, ax: -1.2, y: B0 + 0.74, z: -0.5, anim: 1, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
   shade(g, w / 2, h - 8, w * 0.34)
   for (let k = 0; k < 11; k++) {
     const L = h * (0.34 + 0.12 * r(k + 2)), wd = w * 0.09
@@ -267,7 +268,7 @@ prop({ side: 0, ax: -0.5, y: B0 + 0.48, z: -0.5, anim: 1, go: () => { setFocus(4
   g.fillStyle = '#3a2a10'; g.font = `700 ${w * 0.075}px ${MONO}`; g.textAlign = 'center'; g.fillText('1ST', w / 2, h * 0.79)
   g.strokeStyle = 'rgba(60,40,10,.55)'; g.lineWidth = 1.5; circ(g, w / 2, h * 0.26, w * 0.13); g.fillStyle = '#fff3cf'; star(g, w / 2, h * 0.26, w * 0.09, w * 0.04)
 }, 0.62, 0.92)
-prop({ side: 1, ax: 0.5, y: B0 + 0.38, z: -0.5, anim: 1, go: () => setFocus(7), tip: 'Chai? Say hello' }, (g, w, h) => {
+prop({ side: 1, ax: 0.45, y: B0 + 0.38, z: -0.5, anim: 1, go: () => setFocus(7), tip: 'Chai? Say hello' }, (g, w, h) => {
   shade(g, w * 0.45, h - 6, w * 0.4); g.fillStyle = lg(g, 0, h - 20, 0, h - 6, '#e4dccb', '#b9b09b'); g.beginPath(); g.ellipse(w * 0.45, h - 12, w * 0.42, 7, 0, 0, TAU); g.fill()
   g.strokeStyle = '#e9e1cf'; g.lineWidth = w * 0.08; g.beginPath(); g.arc(w * 0.78, h * 0.62, w * 0.14, -Math.PI / 2, Math.PI / 2); g.stroke()
   g.fillStyle = lg(g, w * 0.14, 0, w * 0.76, 0, '#cbc2ae', '#f8f1e2', '#c3baa6'); g.beginPath(); g.roundRect(w * 0.14, h * 0.38, w * 0.62, h * 0.5, 12); g.fill()
@@ -276,7 +277,7 @@ prop({ side: 1, ax: 0.5, y: B0 + 0.38, z: -0.5, anim: 1, go: () => setFocus(7), 
   g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(w * 0.2, h * 0.45, 4, h * 0.3)
   g.lineWidth = 3; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(110,100,90,${0.5 - k * 0.08})`; g.beginPath(); for (let y = h * 0.34; y > h * 0.02; y -= 5) g.lineTo(w * (0.3 + k * 0.15) + 7 * S(y * 0.09 + TM * 2.2 + k * 1.7), y); g.stroke() }
 }, 0.6, 0.72)
-prop({ side: 1, ax: 1.5, y: B0 + 0.9, z: -0.5, anim: 1, go: () => { lampOn = !lampOn; document.body.classList.toggle('night', lampOn) }, tip: 'Toggle the lamp' }, (g, w, h) => {
+prop({ side: 1, ax: 1.3, y: B0 + 0.9, z: -0.5, anim: 1, go: () => { lampOn = !lampOn; document.body.classList.toggle('night', lampOn) }, tip: 'Toggle the lamp' }, (g, w, h) => {
   shade(g, w * 0.3, h - 8, w * 0.24); const br = lg(g, 0, 0, w, 0, '#7e5f2e', '#e2c27a', '#7e5f2e')
   const gr = g.createLinearGradient(w * 0.5, h * 0.3, w * 0.15, h); gr.addColorStop(0, `rgba(255,222,150,${lampOn ? 0.55 + 0.06 * S(TM * 3) : 0.06})`); gr.addColorStop(1, 'rgba(255,222,150,0)')
   g.fillStyle = gr; g.beginPath(); g.moveTo(w * 0.5, h * 0.3); g.lineTo(w * 0.8, h * 0.32); g.lineTo(w * 0.1, h); g.lineTo(-w * 0.15, h); g.fill()
@@ -287,7 +288,7 @@ prop({ side: 1, ax: 1.5, y: B0 + 0.9, z: -0.5, anim: 1, go: () => { lampOn = !la
   g.fillStyle = lg(g, w * 0.5, 0, w * 0.9, 0, '#e8d9b2', '#b6a273'); g.beginPath(); g.moveTo(w * 0.52, h * 0.2); g.lineTo(w * 0.8, h * 0.12); g.lineTo(w * 0.9, h * 0.31); g.lineTo(w * 0.54, h * 0.35); g.closePath(); g.fill()
   const bg = g.createRadialGradient(w * 0.7, h * 0.33, 2, w * 0.7, h * 0.33, w * 0.2); bg.addColorStop(0, lampOn ? 'rgba(255,248,210,1)' : 'rgba(190,175,140,1)'); bg.addColorStop(1, lampOn ? 'rgba(255,220,140,0)' : 'rgba(190,175,140,0)'); g.fillStyle = bg; g.beginPath(); g.ellipse(w * 0.7, h * 0.33, w * 0.2, 9, 0.1, 0, TAU); g.fill()
 }, 1.1, 1.8)
-prop({ side: 1, ax: 1.7, y: 0.6, z: -2.2, anim: 1, go: () => setFocus(7), tip: 'Coimbatore time (IST)' }, (g, w) => {
+prop({ side: 1, ax: 1.45, y: 0.6, z: -2.2, anim: 1, go: () => setFocus(7), tip: 'Coimbatore time (IST)' }, (g, w) => {
   const c = w / 2, R = w * 0.46; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c + 5, c + 8, R + 4, 0, TAU); g.fill()
   g.fillStyle = lg(g, 0, 0, w, w, '#e2c27a', '#7e5f2e', '#d8b866'); g.beginPath(); g.arc(c, c, R + 4, 0, TAU); g.fill(); g.fillStyle = '#f6f1e3'; g.beginPath(); g.arc(c, c, R - 8, 0, TAU); g.fill()
   g.strokeStyle = '#17171a'; g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `600 ${w * 0.075}px ${SERIF}`
@@ -299,8 +300,8 @@ prop({ side: 1, ax: 1.7, y: 0.6, z: -2.2, anim: 1, go: () => setFocus(7), tip: '
   hand((hr * TAU) / 12, R * 0.48, 8, '#17171a', 10); hand((mi * TAU) / 60, R * 0.72, 5.5, '#17171a', 12); hand((sc * TAU) / 60, R * 0.8, 2.4, '#c0392b', 22)
   g.fillStyle = '#c0392b'; g.beginPath(); g.arc(c, c, 7, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, R - 12, -2.6, -1.6); g.stroke()
 }, 1.1, 1.1)
-prop({ side: 0, ax: -1.55, y: 0.78, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Programming in Java', 'NPTEL Gold Elite · 90%', '2025'), 1.25, 0.92)
-prop({ side: 0, ax: -0.5, y: 0.92, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Deep Learning', 'NVIDIA', '2026'), 0.78, 1.02)
+prop({ side: 0, ax: -1.2, y: 0.78, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Programming in Java', 'NPTEL Gold Elite · 90%', '2025'), 1.25, 0.92)
+prop({ side: 1, ax: 0.65, y: 0.95, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Deep Learning', 'NVIDIA', '2026'), 0.78, 1.02)
 const pn = document.createElement('nav'); pn.className = 'sr-only'; pn.setAttribute('aria-label', 'Shelf objects')
 PR.forEach((o) => { const b = document.createElement('button'); b.textContent = o.tip; b.onclick = () => o.go(); pn.append(b) }); document.body.append(pn)
 const bgc = $('#bgc'), bgx = bgc.getContext('2d')
@@ -421,7 +422,7 @@ function size() {
   renderer.setSize(innerWidth, innerHeight)
   aspect = innerWidth / innerHeight
   cam.aspect = aspect; cam.updateProjectionMatrix()
-  const Hh = innerHeight; vh = Math.max(((3 * Hh) / Math.max(Hh - 340, 220)) * 1.04, 5.4 / aspect)
+  const Hh = innerHeight; vh = Math.max(((3 * Hh) / Math.max(Hh - 340, 220)) * 1.04, (aspect < 0.9 ? 3.9 : 5.4) / aspect)
   dist = vh / (2 * Math.tan((cam.fov * Math.PI) / 360))
   fit()
 }
@@ -464,16 +465,17 @@ function frame(now) {
     o.mats.forEach((m) => (m.opacity = op)); o.g.visible = op > 0.01
   })
   const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (aspect > 0.9 ? 0.4 : 0.8) * openT
-  const free = x <= visW * 0.94 ? x / 2 + (fx - x / 2) * 0.35 : Math.max(visW / 2, Math.min(x - visW / 2, fx))
+  const free = x <= visW * 0.94 ? x / 2 + (fx - x / 2) * 0.15 : Math.max(visW / 2, Math.min(x - visW / 2, fx))
   const pw = Math.min(innerWidth * 0.46, 600) + Math.min(Math.max(12, innerWidth * 0.03), 40)
   const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cx = free + (spreadX - free) * openT
   const cy = ((40 + openT * 25) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 150)) / H0) * vh * zf)
   cam.position.set(cx, cy, dist * zf); cam.lookAt(cx, cy, 0)
   if (mqC[focus]) { pv.copy(books[focus].g.position).project(cam); MQ.style.transform = `translateX(${(pv.x * 0.5 + 0.5) * innerWidth - mqC[focus]}px)` }
-  wallMat.color.lerp(WALLC[focus], k * 0.5); wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
+  wallMat.color.lerp(WALLC[focus], k * 0.5); wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99; BR.forEach((b) => (b.visible = openT < 0.3))
   PR.forEach((o) => {
-    o.m.position.set(o.side ? x + o.ax : o.ax, o.y, o.z)
+    const sc = Math.min(1, (visW * 0.96) / 9.4), shelf = o.z > -1
+    o.m.scale.setScalar(sc); o.m.position.set((o.side ? x : 0) + o.ax * sc, shelf ? B0 + (o.y - B0) * sc : o.y * sc, o.z)
     o.m.visible = aspect > 1.1 && !quick && openT < 0.99; o.m.material.opacity = 1 - openT
     if (!reduce && o.anim && o.m.visible && now - o.last > 33) { o.last = now; const U = o.t.userData; U.draw(U.g, U.w, U.h); o.t.needsUpdate = true }
   })

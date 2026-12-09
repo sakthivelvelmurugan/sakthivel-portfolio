@@ -102,3 +102,14 @@ body.open #panel { scrollbar-color: rgba(241, 230, 208, 0.45) transparent; }
   body.pages #panel { bottom: 122px; }
   #flip { width: 100%; top: auto; bottom: 74px; }
 }
+
+.pills > * { white-space: nowrap; }
+.btn, #tabs button, .pills > * { transition: background 0.25s, color 0.6s, border-color 0.6s, transform 0.25s; }
+#tabs { transition: opacity 0.4s, background 0.6s; }
+body.qv .top, body.qv .sub { background: var(--paper); }
+@media (max-width: 800px) {
+  .marquee { top: 80px; height: 78px; }
+  #mq { font-size: 40px; }
+  #bgc { top: 168px; left: 8px; right: auto; width: calc(100% - 16px); height: 26%; }
+  #panel { top: calc(168px + 26% + 12px); }
+}

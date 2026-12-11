@@ -1,0 +1,26 @@
+#mq { transform-origin: 0 1.05em; }
+#mq span::after { display: none; }
+body.open .marquee { opacity: 0; }
+#bgc { display: none; }
+.hero { font: 400 clamp(2rem, 3.4vw, 3.4rem)/1.05 'Instrument Serif', Georgia, serif; margin: 0 0 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 18px 0; }
+.card { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: 12px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: color-mix(in srgb, currentColor 5%, transparent); }
+.num { font: 400 3rem/1 'Instrument Serif', Georgia, serif; color: var(--hi, #23418c); }
+.card small { opacity: 0.75; font-size: 0.9rem; }
+body.dark { --hi: #9db8ff; }
+body #panel { --ink: #17171a; --hi: #23418c; color: var(--ink); background: #f7f3e8; border: 0; border-radius: 14px; padding: 24px clamp(18px, 3vw, 44px) 32px; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.7); scrollbar-color: #999 transparent; }
+body.dark #panel { --ink: #ece6d6; --hi: #9db8ff; background: #1d2029; }
+body #panel h2.head { font-size: 1.1rem; font-family: var(--mono); color: var(--hi); margin-bottom: 14px; }
+body #panel .run span:first-child { visibility: hidden; }
+body #panel .run { margin: 0; border: 0; padding: 0; justify-content: flex-end; }
+body #panel .btn { border-color: var(--ink); }
+body #panel .btn.solid { background: var(--hi); border-color: var(--hi); color: #fff; }
+body.dark #panel .btn.solid { color: #14161d; }
+body #panel .chips span { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+body #panel .pager button { color: var(--hi); }
+body #panel :focus-visible, body #panel:focus-visible { outline-color: var(--hi); }
+@media (min-width: 801px) {
+  body #panel { top: 96px; bottom: 76px; left: 33%; right: 24px; width: auto; }
+  #flip { width: 32%; }
+  #flip .btn { font-size: 0; } #flip .btn::first-letter { font-size: 18px; }
+}

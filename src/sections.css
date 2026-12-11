@@ -1,0 +1,21 @@
+.pnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; }
+.pnav button { font: 13px var(--mono); padding: 8px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.pnav button[aria-current="true"] { background: var(--hi, #23418c); border-color: var(--hi, #23418c); color: #fff; }
+body.dark .pnav button[aria-current="true"] { color: #14161d; }
+#quick .pnav { display: none; }
+.banner { background: linear-gradient(135deg, var(--pc), color-mix(in srgb, var(--pc) 55%, #000)); color: #fff; padding: clamp(18px, 3vw, 34px); border-radius: 14px; }
+.banner small { font: 13px var(--mono); opacity: 0.85; }
+.banner .hero { margin: 8px 0; }
+.banner p:last-child { font-size: 1.2rem; max-width: 52ch; }
+.flow { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 10px 0 18px; counter-reset: s; }
+.flow li { flex: 1 1 150px; position: relative; margin: 0; padding: 14px; border-radius: 10px; border-top: 4px solid var(--hi, #23418c); background: color-mix(in srgb, currentColor 7%, transparent); font-weight: 600; }
+.flow li::before { counter-increment: s; content: "0" counter(s); display: block; font: 12px var(--mono); opacity: 0.6; }
+.flow li:not(:last-child)::after { content: "\2192"; position: absolute; right: -23px; top: 50%; transform: translateY(-50%); color: var(--hi, #23418c); }
+.line { list-style: none; padding: 0; margin: 12px 0 20px; }
+.line li { position: relative; margin: 0 0 0 8px; padding: 0 0 22px 28px; border-left: 2px solid color-mix(in srgb, currentColor 20%, transparent); }
+.line li:last-child { border-color: transparent; padding-bottom: 0; }
+.line li::before { content: ""; position: absolute; left: -8px; top: 5px; width: 14px; height: 14px; border-radius: 50%; background: var(--hi, #23418c); }
+.line span { display: block; font: 12px var(--mono); color: var(--hi, #23418c); text-transform: uppercase; }
+.line strong { font-size: 1.25rem; }
+.line p { margin: 4px 0 0; opacity: 0.8; }
+@media (max-width: 800px) { .flow li { flex-basis: 100%; } .flow li:not(:last-child)::after { display: none; } }

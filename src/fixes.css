@@ -1,0 +1,5 @@
+@media (max-width: 800px) and (orientation: portrait) {
+  body.open .marquee { opacity: 0; }
+  #bgc { top: 88px; height: calc(38% - 100px); }
+  #panel { top: 38%; background: var(--paper); }
+}

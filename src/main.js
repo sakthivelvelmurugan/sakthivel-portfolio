@@ -257,7 +257,7 @@ const wallTex = tex(1024, 1024, (g, w, h) => {
 wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.set(12, 1)
 const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: WALLC[0].clone(), transparent: false })
 const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 8), wallMat); wallMesh.position.set(3, 0, -2.4); scene.add(wallMesh)
-;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; scene.add(b) })
+;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; b.name = 'bracket'; scene.add(b) })
 
 // soft edge darkening on the wall only (room falloff), and the warm pool of light from the lamp
 const vigTex = tex(512, 8, (g, w, h) => { const q = g.createLinearGradient(0, 0, w, 0); q.addColorStop(0, 'rgba(0,0,0,.6)'); q.addColorStop(0.3, 'rgba(0,0,0,0)'); q.addColorStop(0.7, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }, 1)
@@ -426,7 +426,7 @@ const step = (d) => setFocus(focus + d)
 
 function renderPanel() {
   const b = BOOKS[focus], P = $('#panel')
-  P.innerHTML = `<div class="run"><span>${b.sub}</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2 class="sr-only">${b.title}</h2><div id="pg">${html[b.id]()}</div>`
+  P.innerHTML = `<div class="run"><span>${b.sub}</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2 class="head">${b.title}</h2><div id="pg">${html[b.id]()}</div>`
   P.scrollTop = 0; pj = 0
   if (b.id === 'projects') {
     const a = [...P.querySelectorAll('article')], pgr = document.createElement('div')
@@ -605,21 +605,24 @@ function frame(now) {
   })
 
   // camera: fixed on the shelf, so the wall and shelf stay perfectly still while books move
-  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (wide ? 0.4 : 0.8) * openT
+  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (wide ? 0.7 : 0.8) * openT
   const free = x <= visW * 0.94 ? SHELF_C : Math.max(visW / 2, Math.min(x - visW / 2, fx))
-  const pw = Math.min(innerWidth * 0.46, 600) + Math.min(Math.max(12, innerWidth * 0.03), 40)
+  const pw = innerWidth * 0.68
   const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cx = free + (spreadX - free) * openT
-  const cy = ((40 + openT * 25) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 150)) / H0) * vh * zf)
+  const cy = ((40 + openT * 25) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 40)) / H0) * vh * zf)
   if (!cs.i) { cs.i = 1; cs.x = cx; cs.y = cy; cs.z = dist * zf }
   cs.x += (cx - cs.x) * k * 0.55; cs.y += (cy - cs.y) * k * 0.55; cs.z += (dist * zf - cs.z) * k * 0.55
   cam.position.set(cs.x, cs.y, cs.z); cam.lookAt(cs.x, cs.y, 0); cam.updateMatrixWorld()
   sig += cs.x * 3 + cs.y * 2 + cs.z
 
-  if (mqC[focus]) {
-    pv.copy(books[focus].g.position).project(cam)
-    const hw = mqC[focus] / 2 + 12, tx = Math.round(clamp((pv.x * 0.5 + 0.5) * innerWidth, hw, innerWidth - hw))
-    if (tx !== mqX) { mqX = tx; MQ.style.transform = `translateX(${tx}px)` }
+  if (mqC[focus] && !open) {
+    const o = books[focus], p = o.g.position, z = p.z + (o.t + CT) / 2
+    const px = (v) => (v * 0.5 + 0.5) * innerWidth
+    const l = px(pv.set(p.x - D / 2, p.y, z).project(cam).x), r2 = px(pv.set(p.x + D / 2, p.y, z).project(cam).x)
+    const top = (0.5 - pv.set(p.x, p.y + o.h / 2, z).project(cam).y * 0.5) * innerHeight
+    MQ.style.transform = `translateX(${(l + r2) / 2}px) scale(${Math.min(1, ((r2 - l) * 0.96) / mqC[focus])})`
+    MQ.parentElement.style.top = `${Math.max(82, top - 108)}px`
   }
 
   // wall colour, room falloff and lamp light
@@ -628,7 +631,7 @@ function frame(now) {
   wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
   wallSh += ((dark ? 0.34 : 0.16) + 0.24 * openT - wallSh) * k * 0.5
   wall.material.opacity = wallSh; wall.position.z = -D - 0.25 + 1.55 * openT
-  ledge.visible = openT < 0.3
+  ledge.visible = openT < 0.3; scene.children.forEach((c) => { if (c.name === 'bracket') c.visible = ledge.visible })
   if (openT < 0.02) {
     edgeL = edgeX(-1, -1.5); edgeR = edgeX(1, -1.5)
     sL = clamp((-edgeL - 0.2) / LMAX, 0.72, 1); sR = clamp((edgeR - SHELF_W - 0.2) / RMAX, 0.72, 1)
@@ -668,3 +671,5 @@ const go = () => {
   size(); applyTint(); renderer.shadowMap.needsUpdate = true; requestAnimationFrame(frame)
 }
 Promise.all([document.fonts.load(`500 40px ${SERIF}`), document.fonts.load(`italic 40px ${SERIF}`), document.fonts.load(`20px ${MONO}`), document.fonts.load('400 40px "Instrument Serif"'), document.fonts.load('italic 40px "Instrument Serif"')]).then(go, go)
+
+window.__scenes = SCENES

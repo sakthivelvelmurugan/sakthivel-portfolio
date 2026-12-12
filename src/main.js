@@ -1,3 +1,5 @@
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as THREE from 'three'
 import '@fontsource-variable/fraunces'
 import '@fontsource-variable/fraunces/wght-italic.css'
@@ -12,7 +14,7 @@ const $ = (s) => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const SERIF = '"Fraunces Variable", Georgia, serif', MONO = '"JetBrains Mono Variable", monospace'
 const PAGES = { projects: 4, certs: 3 }
-const D = 2, GAP = 0.04, CT = 0.05, TH = [0.34, 0.5, 0.44, 0.38, 0.52, 0.36, 0.46, 0.3], HS = [3, 3, 3, 3, 3, 3, 3, 3]
+const D = 2, GAP = 0.04, CT = 0.05, TH = [0.34, 0.5, 0.44, 0.38, 0.52, 0.36, 0.46, 0.3], HS = [3, 2.9, 3.06, 2.94, 3.02, 2.9, 3.08, 2.96]
 let focus = 0, open = false, quick = false, openT = 0, hover = -1, dist = 10, aspect = 1, pj = 0, vh = 5, pg = 0, mqC = []
 let dark = false, lampOn = false
 const spin = { x: 0, y: 0, tx: 0, ty: 0 }
@@ -154,6 +156,8 @@ const SPINE = [
 const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
   g.fillStyle = L.c; g.fillRect(0, 0, w, h); g.drawImage(grain, 0, 0, w, h)
   SPINE[i](g, w, h, L, b)
+  for (const y of [h * 0.035, h * 0.047, h * 0.953, h * 0.965]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, y + 2, w, 1.5) }
+  const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.32, 'rgba(255,255,255,.2)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h)
   const v = g.createLinearGradient(0, 0, w, 0); v.addColorStop(0, 'rgba(0,0,0,.38)'); v.addColorStop(0.14, 'rgba(0,0,0,0)'); v.addColorStop(0.86, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, w, h)
 }, 2)
 const tex15 = (w, h, d) => tex(w, h, d, 1.25)
@@ -199,10 +203,10 @@ const books = BOOKS.map((b, i) => {
   const L = LOOK[i], t = TH[i], h = HS[i], N = PAGES[b.id] || 0, g = new THREE.Group(), c = new THREE.Color(L.c)
   const sp = spine(L, b, i, Math.round(t * 250), 750), cv = cover(L, b, i)
   cv.generateMipmaps = false; cv.minFilter = THREE.LinearFilter
-  const body = new THREE.Mesh(new THREE.BoxGeometry(t, h, D), [mat(N ? pageTex(2 * N + 1, b.title) : titlePage(b, i)), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
+  const body = new THREE.Mesh(new RoundedBoxGeometry(t, h, D, 4, Math.min(0.05, t * 0.32)), [mat(N ? pageTex(2 * N + 1, b.title) : titlePage(b, i)), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
   const pivot = new THREE.Group(); pivot.position.set(t / 2 + N * 0.014 + CT / 2, 0, D / 2)
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(CT, h, D), [mat(cv), mat(endpaper(L)), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
-  plate.position.z = -D / 2
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(CT, h + 0.06, D + 0.04, 3, 0.02), [mat(cv), mat(endpaper(L)), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
+  plate.position.set(0, 0, -(D + 0.04) / 2)
   pivot.add(plate); g.add(body, pivot)
   const sheets = []
   for (let k = 0; k < N; k++) {
@@ -412,10 +416,10 @@ TABS.onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) setFo
 function fit() {
   ;[...MQ.children].forEach((e, i) => { e.classList.toggle('on', i === focus); e.classList.toggle('past', i < focus) })
   ;[...TABS.children].forEach((e, i) => { e.classList.toggle('on', i === focus); e.setAttribute('aria-current', i === focus ? 'true' : 'false') })
-  TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' })
   mqC = [...MQ.children].map((e) => e.offsetWidth)
 }
-const setFocus = (i) => { focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
+const setFocus = (i) => { focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; lastCov = performance.now() + 700; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
 function updateFlip() {
   const n = books[focus].N
   document.body.classList.toggle('pages', open && n > 0)
@@ -440,10 +444,10 @@ function renderPanel() {
 function openBook() {
   if (open) return
   tip.style.opacity = 0; renderPanel(); open = true; document.body.classList.add('open'); $('#back').hidden = false; pg = 0; updateFlip()
-  setTimeout(() => open && $('#panel').classList.add('show'), reduce ? 0 : 600)
+  
 }
 function closeBook() {
-  open = false; spin.tx = spin.ty = 0; document.body.classList.remove('open'); $('#back').hidden = true; $('#panel').classList.remove('show'); pg = 0; updateFlip()
+  open = false; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; document.body.classList.remove('open'); $('#back').hidden = true; $('#panel').classList.remove('show'); pg = 0; updateFlip()
 }
 function toggleQuick() {
   quick = !quick
@@ -501,14 +505,14 @@ cv.addEventListener('pointerleave', () => { pm = null; hover = -1; tip.style.opa
 addEventListener('pointermove', (e) => {
   if (down) {
     if (Math.abs(e.clientX - down.x) > 6) down.moved = true
-    if (open && down.moved) { spin.ty = clamp(spin.ty + (e.clientX - down.lx) * 0.008, -0.8, 0.8); spin.tx = clamp(spin.tx + (e.clientY - down.ly) * 0.006, -0.45, 0.45) }
+    if (open && down.moved) { spin.ty += (spin.v = (e.clientX - down.lx) * 0.01); spin.tx = clamp(spin.tx + (e.clientY - down.ly) * 0.006, -0.45, 0.45) }
     down.lx = e.clientX; down.ly = e.clientY
     if (!open && Math.abs(e.clientX - down.fx) > 70) { step(e.clientX < down.fx ? 1 : -1); down.fx = e.clientX }
   } else if (e.target === cv) pm = e
 })
 addEventListener('pointerup', (e) => {
-  if (down && !down.moved && !quick) {
-    if (open) { if (books[focus].N && pickFocus(e)) turn(e.clientX > spineX() ? 1 : -1) }
+  if (down && down.moved && open) spin.ty += (spin.v || 0) * 12; if (down && !down.moved && !quick) {
+    if (open) { if (books[focus].N && C(spin.y) > 0.5 && pickFocus(e)) turn(e.clientX > spineX() ? 1 : -1) }
     else { const pi = propAt(e); if (pi >= 0) PR[pi].go(); else { const i = pick(e); if (i === focus) openBook(); else if (i >= 0) setFocus(i) } }
   }
   down = null
@@ -526,7 +530,7 @@ addEventListener('keydown', (e) => {
   if (k.toLowerCase() === 'q') return toggleQuick()
   if (k.toLowerCase() === 'd') return setDark(!dark)
   if (quick) return
-  if (open && books[focus].N && (k === 'ArrowRight' || k === 'ArrowLeft')) return turn(k === 'ArrowRight' ? 1 : -1)
+  if (open && books[focus].N && (k === 'ArrowRight' || k === 'ArrowLeft')) { const d = k === 'ArrowRight' ? 1 : -1, n = pg + d; if (n < 0 || n > books[focus].N) return step(d); return turn(d) }
   if (k === 'ArrowRight') step(1)
   else if (k === 'ArrowLeft') step(-1)
   else if (k === 'Enter' && !open && document.activeElement === document.body) openBook()
@@ -562,8 +566,8 @@ function frame(now) {
   ema += (dt * 1000 - ema) * 0.06
   if (++frames > 90 && ema > 27 && prNow > 1) { if (++slow > 45) { prNow = Math.max(1, prNow - 0.25); applyPR(); slow = 0; ema = 16 } } else slow = 0
 
-  if (!reduce && !quick && now - lastCov > 66) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
-  if (open && !quick && now - lastBg > 66) {
+  if (!reduce && !quick && openT < 0.02 && now - lastCov > 100) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
+  if (false) {
     lastBg = now
     const rc = bgc.getBoundingClientRect(), W = Math.max(2, Math.round(rc.width * 0.55)), V = Math.max(2, Math.round(rc.height * 0.55))
     if (bgc.width !== W || bgc.height !== V) { bgc.width = W; bgc.height = V }
@@ -572,8 +576,8 @@ function frame(now) {
     const vg = bgx.createRadialGradient(W / 2, V / 2, V * 0.3, W / 2, V / 2, V * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); bgx.fillStyle = vg; bgx.fillRect(0, 0, W, V)
   }
 
-  openT += ((open ? 1 : 0) - openT) * k
-  spin.x += (spin.tx - spin.x) * k * 0.5; spin.y += (spin.ty - spin.y) * k * 0.5
+  spin.p = reduce ? +open : clamp((spin.p || 0) + (open ? dt / 0.8 : -dt / 0.55), 0, 1); openT = spin.p * spin.p * (3 - 2 * spin.p)
+  spin.x += (spin.tx - spin.x) * k * 0.5; spin.y += (spin.ty - spin.y) * k * 0.5; spin.w = (spin.w || 0) + (clamp((spin.y - (spin.py ?? spin.y)) * 40, -1.5, 1.5) - (spin.w || 0)) * 0.25; spin.py = spin.y
   let x = 0
   books.forEach((o, i) => { const tw = i === focus ? D + 0.1 : o.t + GAP; o.w += (tw - o.w) * k; o.x = x + o.w / 2; x += o.w })
   let sig = openT * 7 + spin.x * 3 + spin.y * 5 + x
@@ -585,34 +589,34 @@ function frame(now) {
   books.forEach((o, i) => {
     const f = i === focus
     o.ry += ((f ? -Math.PI / 2 : 0) - o.ry) * k
-    const tz = f ? 0.1 + openT * 0.5 - (o.t + CT) / 2 : -D / 2 + (hover === i && !open ? 0.18 : 0)
+    o.hv = (o.hv || 0) + ((hover === i && !open ? 1 : 0) - (o.hv || 0)) * Math.min(1, k * 1.4); const tz = f ? 0.1 - (o.t + CT) / 2 + o.hv * 0.12 : -D / 2 + o.hv * 0.42 + (r(i + 3) - 0.5) * 0.1
     o.z += (tz - o.z) * k
-    const fl = f ? openT : 0
-    o.g.position.set(o.x, o.h / 2 - 1.5 + fl * 0.15, o.z)
-    o.g.rotation.set(-0.24 * fl + spin.x * fl, o.ry + 0.34 * fl + spin.y * fl + (f && !reduce ? S(now / 2400) * 0.05 * (1 - openT) : 0), 0)
+    o.f = openT ? o.f + ((f ? 1 : 0) - o.f) * k : +f; const fl = openT * o.f
+    o.g.position.set(o.x, o.h / 2 - 1.5 + fl * 0.15 + o.hv * 0.16, o.z + fl * 0.5)
+    o.g.rotation.set(-0.24 * fl + spin.x * fl + o.hv * 0.08, o.ry + 0.34 * fl + spin.y * fl + (f && !reduce ? S(now / 2400) * 0.05 * (1 - openT) : 0), 0)
     const A = -Math.PI * 0.93, base = o.t / 2, stk = o.N * 0.014
-    o.pivot.rotation.y = A * fl
+    o.pivot.rotation.y = A * fl - (f && !open ? o.hv * 0.32 : 0) + (f ? (spin.w || 0) * 0.12 * fl : 0)
     o.pivot.position.x = base + stk + CT / 2 - stk * fl
     o.sheets.forEach((sh, j) => {
       sh.a += ((f && open && j < pg ? 1 : 0) - sh.a) * k
       sh.sp.position.x = base + 0.014 * (o.N - j) - 0.011 + (CT + 0.014 * (2 * j + 1) - 0.014 * o.N) * sh.a
-      bendSheet(sh, A)
+      const b4 = sh.sp.rotation.y; bendSheet(sh, A); { const r0 = sh.sp.rotation.y === b4 ? b4 - (sh.fo || 0) : sh.sp.rotation.y; sh.fo = f && open ? (spin.w || 0) * 0.18 * S(TM * 15 + j * 1.1) * (0.4 + j / (o.N + 1)) : 0; sh.sp.rotation.y = r0 + sh.fo }
       sig += sh.a * (j + 2)
     })
-    sig += o.ry * 1.3 + o.z * 2.1 + o.x * 0.7
-    const op = f ? 1 : Math.max(0, 1 - openT * 2.2), tr = op < 0.995
+    sig += o.ry * 1.3 + o.z * 2.1 + o.x * 0.7 + o.hv * 4
+    const op = o.f + (1 - o.f) * Math.max(0, 1 - openT * 2.2), tr = op < 0.995
     o.mats.forEach((m) => { if (m.transparent !== tr) m.transparent = tr; m.opacity = op }); o.g.visible = op > 0.01
   })
 
   // camera: fixed on the shelf, so the wall and shelf stay perfectly still while books move
-  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (wide ? 0.7 : 0.8) * openT
+  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (wide ? 0.3 : 0.5) * openT
   const free = x <= visW * 0.94 ? SHELF_C : Math.max(visW / 2, Math.min(x - visW / 2, fx))
   const pw = innerWidth * 0.68
   const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cx = free + (spreadX - free) * openT
   const cy = ((40 + openT * 25) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 40)) / H0) * vh * zf)
-  if (!cs.i) { cs.i = 1; cs.x = cx; cs.y = cy; cs.z = dist * zf }
-  cs.x += (cx - cs.x) * k * 0.55; cs.y += (cy - cs.y) * k * 0.55; cs.z += (dist * zf - cs.z) * k * 0.55
+  if (!cs.i) { cs.i = 1; cs.a = free; cs.b = spreadX }
+  cs.a += (free - cs.a) * k * 0.55; cs.b += (spreadX - cs.b) * k * 0.55; cs.x = cs.a + (cs.b - cs.a) * openT; cs.y = cy; cs.z = dist * zf
   cam.position.set(cs.x, cs.y, cs.z); cam.lookAt(cs.x, cs.y, 0); cam.updateMatrixWorld()
   sig += cs.x * 3 + cs.y * 2 + cs.z
 
@@ -625,13 +629,22 @@ function frame(now) {
     MQ.parentElement.style.top = `${Math.max(82, top - 108)}px`
   }
 
+  const pe = $('#panel'), v = clamp((openT - 0.45) / 0.55, 0, 1), chg = v !== pe._v; pe._v = v
+  if (chg) pe.style.visibility = v > 0 ? 'visible' : 'hidden'
+  if (chg) pe.style.opacity = v
+  if (chg) pe.style.transform = reduce ? 'none' : `translateX(${(v - 1) * 60}px) scale(${0.94 + 0.06 * v})`
+  pe.style.pointerEvents = open && v > 0.6 ? 'auto' : 'none'
+  if (open && v > 0 && !pe.classList.contains('show')) pe.classList.add('show')
+  if (chg) $('#flip').style.opacity = v
+  MQ.parentElement.style.opacity = quick ? 0 : Math.max(0, 1 - openT * 3)
+
   // wall colour, room falloff and lamp light
   wallMat.color.lerp(dark ? WALLD_C : WALLC[focus], k * 0.5)
   const wTr = openT > 0.003; if (wallMat.transparent !== wTr) wallMat.transparent = wTr
   wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
-  wallSh += ((dark ? 0.34 : 0.16) + 0.24 * openT - wallSh) * k * 0.5
+  wallSh += ((dark ? 0.34 : 0.16) * (1 - 0.6 * openT) - wallSh) * k * 0.5
   wall.material.opacity = wallSh; wall.position.z = -D - 0.25 + 1.55 * openT
-  ledge.visible = openT < 0.3; scene.children.forEach((c) => { if (c.name === 'bracket') c.visible = ledge.visible })
+  const so = Math.max(0, 1 - openT * 2.5); scene.children.forEach((c) => { if (c === ledge || c.name === 'bracket') { c.material.transparent = true; c.material.opacity = so; c.visible = so > 0.01 } })
   if (openT < 0.02) {
     edgeL = edgeX(-1, -1.5); edgeR = edgeX(1, -1.5)
     sL = clamp((-edgeL - 0.2) / LMAX, 0.72, 1); sR = clamp((edgeR - SHELF_W - 0.2) / RMAX, 0.72, 1)
@@ -658,7 +671,7 @@ function frame(now) {
   glow.position.set(LAMP.m.position.x - 0.03, LAMP.m.position.y + 0.33, -2.15)
 
   // shadows are only recomputed while something is actually moving
-  if (Math.abs(sig - sig0) > 1e-4) { renderer.shadowMap.needsUpdate = true; sig0 = sig }
+  if (Math.abs(sig - sig0) > 1e-4 && !(frames & 1)) { renderer.shadowMap.needsUpdate = true; sig0 = sig }
   sun.position.set(cs.x - 3, 5, 10); sun.target.position.set(cs.x, 0, -1)
   ledge.position.x = cs.x
   wall.position.x = cs.x
@@ -673,3 +686,241 @@ const go = () => {
 Promise.all([document.fonts.load(`500 40px ${SERIF}`), document.fonts.load(`italic 40px ${SERIF}`), document.fonts.load(`20px ${MONO}`), document.fonts.load('400 40px "Instrument Serif"'), document.fonts.load('italic 40px "Instrument Serif"')]).then(go, go)
 
 window.__scenes = SCENES
+
+
+/* ---------- loose pages that flap when the open book is spun ---------- */
+const PF = 8
+const pfLeaves = books.map((o, i) => {
+  const paper = new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.9 }), pgT = o.N ? pageTex(2 * o.N + 1, BOOKS[i].title) : titlePage(BOOKS[i], i), mat = [new THREE.MeshStandardMaterial({ map: pgT, roughness: 0.78 }), paper, paper, paper, paper, paper]
+  const out = []
+  for (let j = 0; j < PF; j++) {
+    const hg = new THREE.Group()
+    hg.position.set(o.t / 2 + o.N * 0.014 + 0.012 + j * 0.0035, 0, D / 2)
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.005, o.h - 0.08, D - 0.06), mat)
+    leaf.position.z = -(D - 0.06) / 2
+    leaf.rotation.z = (j % 2 ? 1 : -1) * 0.004 * j
+    hg.add(leaf); hg.visible = false; o.g.add(hg)
+    out.push({ hg, a: 0, v: 0 })
+  }
+  return out
+})
+let pfPrev = 0, pfTime = performance.now()
+const pfTick = (now) => {
+  const dt = Math.min((now - pfTime) / 1000, 0.05) || 0.016
+  pfTime = now
+  const w = Math.abs(spin.y - pfPrev) / dt
+  pfPrev = spin.y
+  pfLeaves.forEach((list, i) => {
+    const live = i === focus && open && openT > 0.9 && !reduce
+    list.forEach((L, j) => {
+      const f = 0.35 + (0.65 * j) / (PF - 1)
+      const tgt = live ? Math.min(2.7, w * 0.16 * f + 0.05 * Math.sin(now * 0.02 + j * 1.7) * Math.min(w, 3)) : 0
+      const acc = (45 + j * 9) * (tgt - L.a) - 6.5 * L.v
+      L.v += acc * dt; L.a += L.v * dt
+      if (L.a < 0) { L.a = 0; if (L.v < 0) L.v = 0 }
+      if (L.a > 2.7) { L.a = 2.7; if (L.v > 0) L.v = 0 }
+      L.hg.visible = i === focus && L.a > 0.015
+      L.hg.rotation.y = -L.a
+    })
+  })
+  requestAnimationFrame(pfTick)
+}
+requestAnimationFrame(pfTick)
+
+/* ---------- final touch: real 3D shelf objects, lamp light, dust motes, sharper textures ---------- */
+const items = []
+try {
+  const TWO = Math.PI * 2
+  const find = (re) => PR.find((o) => re.test(o.tip || ''))
+  const maxA = renderer.capabilities.getMaxAnisotropy()
+  const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+  const mats = [], redraw = []
+  const M = (p) => { const m = new THREE.MeshStandardMaterial({ envMap: env, ...p }); m.userData.b = p.opacity === undefined ? 1 : p.opacity; mats.push(m); return m }
+  const mkTex = (w, h, draw) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxA
+    const go = () => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h); t.needsUpdate = true }
+    go(); redraw.push(go); return t
+  }
+  if (document.fonts) document.fonts.ready.then(() => redraw.forEach((f) => f()))
+  const glowTex = mkTex(128, 128, (g, w, h) => { const q = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) })
+  const starTex = mkTex(128, 128, (g, w) => {
+    g.translate(w / 2, w / 2)
+    for (const an of [0, Math.PI / 2]) { g.save(); g.rotate(an); const q = g.createLinearGradient(-w / 2, 0, w / 2, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(0.5, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(-w / 2, -2, w, 4); g.restore() }
+    const q = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.16); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(-w / 2, -w / 2, w, w)
+  })
+  const spr = (tex, color, add) => new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, opacity: 0, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }))
+  const lathe = (pts, mat, seg = 48) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), mat); m.castShadow = true; return m }
+
+  /* ----- plant ----- */
+  const leafGeo = (len, wid, curl) => {
+    const n = 10, pos = [], col = [], idx = []
+    let y = 0, z = 0
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, th = curl * t * t, w = wid * Math.sin(Math.PI * Math.pow(t, 0.75)) * (1 - 0.3 * t)
+      if (i) { y += Math.cos(th) * len / n; z += Math.sin(th) * len / n }
+      const ny = -Math.sin(th), nz = Math.cos(th)
+      for (const s of [-1, 0, 1]) {
+        const f = s ? w * 0.4 : 0
+        pos.push(s * w, y + ny * f, z + nz * f)
+        const c = new THREE.Color(0x1d5436).lerp(new THREE.Color(0x66b872), t * 0.9 + (s ? 0 : 0.1)); col.push(c.r, c.g, c.b)
+      }
+    }
+    for (let i = 0; i < n; i++) { const q = i * 3; for (const j of [0, 1]) idx.push(q + j, q + j + 3, q + j + 1, q + j + 1, q + j + 3, q + j + 4) }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setIndex(idx); geo.computeVertexNormals(); return geo
+  }
+  const plant = () => {
+    const g = new THREE.Group(), leaves = []
+    g.add(lathe([[0, 0], [0.17, 0], [0.2, 0.03], [0.3, 0.4], [0.335, 0.43], [0.335, 0.49], [0.29, 0.49], [0.27, 0.44], [0, 0.44]], M({ color: 0xb8643a, roughness: 0.85, side: THREE.DoubleSide })))
+    const soil = new THREE.Mesh(new THREE.CircleGeometry(0.27, 32), M({ color: 0x3b2a1f, roughness: 1 })); soil.rotation.x = -Math.PI / 2; soil.position.y = 0.445; g.add(soil)
+    const lm = M({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide })
+    for (let k = 0; k < 15; k++) {
+      const u = k / 14, mesh = new THREE.Mesh(leafGeo(0.86 - 0.24 * u + 0.1 * r(k + 3), 0.1 + 0.025 * r(k + 9), 0.35 + 0.9 * u), lm)
+      const pv = new THREE.Group(), tl = new THREE.Group(), lean = 0.08 + 0.85 * u + 0.08 * r(k + 5)
+      pv.position.y = 0.44; pv.rotation.y = k * 2.4; tl.rotation.x = lean; tl.add(mesh); pv.add(tl); g.add(pv); leaves.push({ tl, lean })
+    }
+    return { g, upd(T, dt, h, px) {
+      const w = 0.025 + h * 0.08
+      leaves.forEach((L, i) => { L.tl.rotation.x = L.lean + w * Math.sin(T * (1 + h * 2.5) + i * 1.3); L.tl.rotation.z = px * 0.04 + w * 0.5 * Math.sin(T * 0.8 + i) })
+      g.rotation.y = px * 0.12
+    } }
+  }
+
+  /* ----- trophy ----- */
+  const trophy = () => {
+    const g = new THREE.Group(), st = { a: 0 }
+    const gold = M({ color: 0xe0b040, metalness: 1, roughness: 0.25, envMapIntensity: 1.3, side: THREE.DoubleSide })
+    const base = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.13, 0.3, 3, 0.02), M({ color: 0x4c3322, roughness: 0.5, metalness: 0.1 })); base.position.y = 0.065; base.castShadow = true; g.add(base)
+    const plateTex = mkTex(256, 54, (c, w, h) => { const k = c.createLinearGradient(0, 0, w, 0); k.addColorStop(0, '#b08a35'); k.addColorStop(0.5, '#f3dc8e'); k.addColorStop(1, '#b08a35'); c.fillStyle = k; c.fillRect(0, 0, w, h); c.fillStyle = '#3a2a10'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${h * 0.6}px ${MONO}`; c.fillText('1ST PLACE', w / 2, h / 2 + 2) })
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.07), M({ map: plateTex, roughness: 0.4, metalness: 0.5 })); plate.position.set(0, 0.065, 0.152); g.add(plate)
+    g.add(lathe([[0, 0.13], [0.13, 0.13], [0.13, 0.15], [0.055, 0.2], [0.045, 0.3], [0.08, 0.34], [0.2, 0.4], [0.265, 0.55], [0.275, 0.72], [0.255, 0.85], [0.235, 0.85], [0.235, 0.76], [0.15, 0.52], [0.06, 0.45], [0, 0.44]], gold))
+    for (const s of [1, -1]) { const hd = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 12, 24, Math.PI), gold); hd.position.set(0.27 * s, 0.62, 0); hd.rotation.z = -s * Math.PI / 2; hd.castShadow = true; g.add(hd) }
+    const sh = new THREE.Shape()
+    for (let i = 0; i < 10; i++) { const an = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 0.03 : 0.07; if (i) sh.lineTo(q * Math.cos(an), q * Math.sin(an)); else sh.moveTo(q * Math.cos(an), q * Math.sin(an)) }
+    const star = new THREE.Mesh(new THREE.ShapeGeometry(sh), M({ color: 0xfff0b0, metalness: 0.5, roughness: 0.3 })); star.position.set(0, 0.62, 0.282); g.add(star)
+    const s1 = spr(starTex, 0xfff2c0, true), s2 = spr(starTex, 0xfff2c0, true); s1.position.set(-0.13, 0.72, 0.2); s2.position.set(0.22, 0.48, 0.12); g.add(s1, s2)
+    return { g, upd(T, dt, h, px, fade) {
+      st.a += h * 3.4 * dt
+      if (h < 0.05) st.a += (Math.round(st.a / TWO) * TWO - st.a) * Math.min(1, dt * 3)
+      g.rotation.y = Math.sin(T * 0.6) * 0.3 + px * 0.25 + st.a
+      const p = Math.pow(Math.max(0, Math.sin(T * 1.4)), 14), q = Math.pow(Math.max(0, Math.sin(T * 1.1 + 2)), 14)
+      s1.scale.setScalar(0.1 + 0.22 * p + 0.08 * h); s1.material.opacity = Math.min(1, p + h * 0.5) * fade
+      s2.scale.setScalar(0.08 + 0.2 * q); s2.material.opacity = q * fade
+    } }
+  }
+
+  /* ----- tea cup ----- */
+  const mug = () => {
+    const g = new THREE.Group(), steam = []
+    const china = M({ color: 0xf3ecdc, roughness: 0.25, envMapIntensity: 0.8, side: THREE.DoubleSide })
+    g.add(lathe([[0, 0], [0.2, 0], [0.3, 0.035], [0.32, 0.05], [0.29, 0.05], [0.14, 0.035], [0, 0.035]], china))
+    const cup = new THREE.Group(); cup.position.y = 0.035; g.add(cup)
+    cup.add(lathe([[0, 0], [0.15, 0], [0.17, 0.02], [0.2, 0.36], [0.205, 0.385], [0.19, 0.385], [0.18, 0.34], [0.172, 0.05], [0, 0.04]], china))
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.188, 0.06, 40, 1, true), M({ color: 0xc0553c, roughness: 0.4, side: THREE.DoubleSide })); band.position.y = 0.18; cup.add(band)
+    const tea = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), M({ color: 0x7a4423, roughness: 0.15 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.3; cup.add(tea)
+    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.02, 12, 24, Math.PI), china); hd.position.set(0.195, 0.19, 0); hd.rotation.z = -Math.PI / 2; hd.castShadow = true; cup.add(hd)
+    for (let k = 0; k < 15; k++) { const s = spr(glowTex, 0xffffff, false); steam.push(s); g.add(s) }
+    return { g, upd(T, dt, h, px, fade, gl) {
+      g.rotation.y = -0.45 + px * 0.25
+      steam.forEach((s, k) => {
+        const u = (T * 0.2 + k / steam.length) % 1, sc = 0.1 + u * 0.32
+        s.position.set((k % 3 - 1) * 0.07 + Math.sin(u * 6 + k) * 0.05 * u, 0.4 + u * 0.8, Math.cos(u * 5 + k) * 0.03)
+        s.scale.set(sc, sc, 1); s.material.opacity = Math.sin(Math.PI * u) * (0.2 + h * 0.22) * fade
+        s.material.color.setRGB(1, 1 - 0.08 * gl, 1 - 0.28 * gl)
+      })
+    } }
+  }
+
+  /* ----- wall clock ----- */
+  const clock = () => {
+    const g = new THREE.Group()
+    const gold = M({ color: 0xd9a93e, metalness: 1, roughness: 0.3, envMapIntensity: 1.2 })
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 24, 64), gold); rim.castShadow = true; g.add(rim)
+    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 48), M({ color: 0x2a2a30, roughness: 0.6 })); back.rotation.x = Math.PI / 2; back.position.z = -0.01; g.add(back)
+    const faceTex = mkTex(1024, 1024, (c, n) => {
+      const cx = n / 2; c.fillStyle = '#f6f1e3'; c.fillRect(0, 0, n, n); c.strokeStyle = c.fillStyle = '#17171a'; c.textAlign = 'center'
+      for (let k = 0; k < 60; k++) { const an = k * TWO / 60, big = k % 5 === 0, r2 = n * (big ? 0.4 : 0.43); c.lineWidth = n * (big ? 0.008 : 0.003); c.beginPath(); c.moveTo(cx + n * 0.46 * Math.cos(an), cx + n * 0.46 * Math.sin(an)); c.lineTo(cx + r2 * Math.cos(an), cx + r2 * Math.sin(an)); c.stroke() }
+      c.font = `600 ${n * 0.08}px ${SERIF}`
+      for (let k = 1; k <= 12; k++) { const an = k * TWO / 12 - Math.PI / 2; c.fillText(String(k), cx + n * 0.33 * Math.cos(an), cx + n * 0.33 * Math.sin(an) + n * 0.028) }
+      c.font = `${n * 0.03}px ${MONO}`; c.fillText('SAKTHIVEL & CO.', cx, cx - n * 0.15); c.fillText('COIMBATORE \u00B7 IST', cx, cx + n * 0.22)
+    })
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), M({ map: faceTex, roughness: 0.55, envMapIntensity: 0.3 })); face.position.z = 0.03; g.add(face)
+    const ink = M({ color: 0x17171a, roughness: 0.4, metalness: 0.3 }), red = M({ color: 0xc0392b, roughness: 0.4 })
+    const hand = (len, tail, wd, z, mt) => { const geo = new THREE.BoxGeometry(wd, len + tail, 0.012); geo.translate(0, (len - tail) / 2, 0); const mh = new THREE.Mesh(geo, mt); mh.position.z = z; g.add(mh); return mh }
+    const hh = hand(0.25, 0.04, 0.035, 0.05, ink), mh = hand(0.37, 0.05, 0.026, 0.06, ink), sh = hand(0.41, 0.09, 0.01, 0.07, red)
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), red); hub.position.z = 0.075; g.add(hub)
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), M({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0, envMapIntensity: 1.5 })); glass.position.z = 0.09; g.add(glass)
+    const eb = (x) => { const c1 = 2.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2) }
+    return { g, upd(T, dt, h, px, fade, gl, py) {
+      const s = ((Date.now() + 19800000) / 1000) % 43200, sc = s % 60
+      hh.rotation.z = -(s / 43200) * TWO; mh.rotation.z = -((s / 60) % 60) / 60 * TWO
+      sh.rotation.z = -(Math.floor(sc) + eb(Math.min(1, (sc % 1) / 0.2))) * TWO / 60
+      ink.emissive.setHex(0xffe6a8); ink.emissiveIntensity = (typeof dark !== 'undefined' && dark) ? 0.55 : 0
+      g.rotation.set(-py * 0.05, px * 0.09, 0)
+    } }
+  }
+
+  const add = (src, build, wall) => { if (!src) return; const it = build(); it.src = src; it.wall = wall; it.hv = 0; it.g.visible = false; scene.add(it.g); src.m.material.visible = false; src.iv = 0; items.push(it) }
+  add(find(/About me/), plant, false)
+  add(find(/RRR|1st place/), trophy, false)
+  add(find(/Chai/), mug, false)
+  add(find(/Coimbatore time/), clock, true)
+
+  /* ----- lamp light and dust in its glow ----- */
+  const light = new THREE.PointLight(0xffc77a, 0, 10, 1.6); scene.add(light)
+  const NM = 70, mp = new Float32Array(NM * 3), mv = []
+  for (let i = 0; i < NM; i++) { mp[i * 3] = (r(i + 1) - 0.5) * 5; mp[i * 3 + 1] = -1.4 + r(i + 40) * 2.6; mp[i * 3 + 2] = -1.6 + r(i + 80) * 2.2; mv.push(0.03 + 0.05 * r(i + 120)) }
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3))
+  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: glowTex, size: 0.09, color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; scene.add(motes)
+
+  /* ----- per-frame sync, run just before every render ----- */
+  let mx = 9, my = 9, last = performance.now(), hovI = -1, lastFade = -1
+  addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; my = -(e.clientY / innerHeight) * 2 + 1 })
+  const rc = new THREE.Raycaster(), v2b = new THREE.Vector2()
+  const sync = () => {
+    const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now
+    const T = reduce ? 0 : now / 1000, fade = Math.max(0, 1 - openT), gl = typeof glowA === 'number' ? glowA : 0
+    if (Math.abs(fade - lastFade) > 0.001) { lastFade = fade; mats.forEach((mt) => { mt.opacity = mt.userData.b * fade; mt.transparent = fade < 0.999 || mt.userData.b < 1 }) }
+    v2b.set(mx, my); rc.setFromCamera(v2b, cam)
+    const live = open || quick ? [] : items.filter((it) => it.src.m.visible)
+    const hit = live.length ? rc.intersectObjects(live.map((it) => it.src.m))[0] : null
+    hovI = hit ? items.findIndex((it) => it.src.m === hit.object) : -1
+    const shelfY = ledge.position.y + 0.07
+    items.forEach((it, i) => {
+      const m = it.src.m, on = m.visible && !quick && fade > 0.02
+      it.g.visible = on
+      if (!on) return
+      it.hv += ((i === hovI ? 1 : 0) - it.hv) * Math.min(1, dt * 6)
+      it.g.position.set(m.position.x, it.wall ? m.position.y : shelfY, m.position.z + (it.wall ? 0.06 : 0))
+      it.g.scale.setScalar((0.8 + 0.2 * fade) * (1 + it.hv * 0.05))
+      it.upd(T, dt, it.hv, Math.max(-1, Math.min(1, mx)), fade, gl, Math.max(-1, Math.min(1, my)))
+    })
+    const lampOk = typeof LAMP !== 'undefined' && LAMP && LAMP.m
+    if (lampOk) {
+      const lp = LAMP.m.position
+      light.position.set(lp.x + 0.22, lp.y + 0.35, lp.z + 0.9); light.intensity = gl * fade * 9
+      motes.position.set(lp.x - 1.2, 0, lp.z)
+    }
+    const mOn = lampOk && gl * fade > 0.01 && aspect > 1.1 && !quick
+    motes.visible = mOn
+    if (mOn) {
+      motes.material.opacity = Math.min(1, gl) * fade * 0.85
+      for (let i = 0; i < NM; i++) { mp[i * 3 + 1] += mv[i] * dt; if (mp[i * 3 + 1] > 1.2) mp[i * 3 + 1] = -1.4; mp[i * 3] += Math.sin(T * 0.5 + i) * 0.02 * dt }
+      mg.attributes.position.needsUpdate = true
+    }
+  }
+  const rr = renderer.render.bind(renderer)
+  renderer.render = (s, c) => {
+    try { sync() } catch (e) { console.warn('final touch disabled', e); renderer.render = rr; items.forEach((it) => { it.src.m.material.visible = true; it.g.visible = false }) }
+    rr(s, c)
+  }
+
+  /* ----- sharper textures everywhere ----- */
+  const sharpen = () => scene.traverse((o) => { if (!o.material) return; [].concat(o.material).forEach((mt) => { const t = mt.map; if (t && t.anisotropy < maxA) { t.anisotropy = maxA; t.needsUpdate = true } }) })
+  sharpen(); setTimeout(sharpen, 1500)
+} catch (e) {
+  console.warn('final touch skipped', e)
+  items.forEach((it) => { it.src.m.material.visible = true; it.g.visible = false })
+}

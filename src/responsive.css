@@ -1,0 +1,43 @@
+html { -webkit-text-size-adjust: 100%; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+.flow li { flex: 1 1 min(150px, 100%); }
+.board li { grid-template-columns: clamp(64px, 12vw, 110px) 1fr; }
+.row .btn { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+#tabs { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+/* small laptops and landscape tablets */
+@media (min-width: 801px) and (max-width: 1100px) {
+  body #panel { padding-left: 22px; padding-right: 22px; }
+  .facts, .score { gap: 8px; }
+}
+
+/* portrait tablets use the stacked layout too */
+@media (min-width: 801px) and (max-width: 1100px) and (orientation: portrait) {
+  body #panel { left: 16px; right: 16px; top: 38%; bottom: 74px; width: auto; }
+  body.pages #panel { bottom: 122px; }
+  #flip { width: 100%; top: auto; bottom: 74px; }
+  .facts, .score { grid-template-columns: 1fr; }
+}
+
+/* phones */
+@media (max-width: 560px) {
+  .top { padding: 0 10px; } .top b { font-size: 1rem; } .top nav { gap: 5px; }
+  .top .btn { padding: 6px 10px; font-size: 12px; }
+  .sub { padding: 0 10px; font-size: 12px; } .sub span { max-width: 58vw; }
+  #tabs button { padding: 8px 11px; font-size: 12px; }
+  .banner { padding: 18px; }
+}
+@media (max-width: 380px) { .top .btn { padding: 5px 8px; font-size: 11px; } .sub span { max-width: 50vw; } }
+
+/* touch targets */
+@media (pointer: coarse) { #tabs button { padding: 11px 15px; } .btn { padding: 11px 16px; } .pnav button { padding: 11px 14px; } }
+
+/* short screens: laptops with a small window and landscape phones */
+@media (max-height: 620px) and (min-width: 801px) { .sub { display: none; } .marquee { height: 80px; } #mq { font-size: 52px; } body #panel { top: 70px; } }
+@media (max-height: 500px) {
+  .sub, .marquee { display: none; }
+  .top { height: 46px; }
+  body #panel { top: 56px; bottom: 56px; }
+  #tabs { bottom: 6px; } #tabs button { padding: 5px 10px; }
+  #flip { bottom: 62px; }
+}

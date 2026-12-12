@@ -28,7 +28,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 const draw = (c, t) => {
   const g = c.getContext('2d')
   g.save()
-  g.translate(0, -36)
+  g.scale(1.5, 1.5); g.translate(0, -36)
   window.__scenes[+c.dataset.i](g, 512, 768, t)
   g.restore()
 }
@@ -52,7 +52,7 @@ const decorate = () => {
   body.querySelectorAll('.banner').forEach((b) => {
     const c = document.createElement('canvas')
     c.className = 'art'
-    c.width = c.height = 512
+    c.width = c.height = 768
     c.dataset.i = i
     c.setAttribute('aria-hidden', 'true')
     b.prepend(c)
@@ -64,7 +64,7 @@ if (panel) {
   new MutationObserver(decorate).observe(panel, { childList: true })
   let last = 0
   const tick = (now) => {
-    if (!still && now - last > 66 && panel.classList.contains('show')) {
+    if (!still && now - last > 100 && panel.classList.contains('show')) {
       last = now
       panel.querySelectorAll('canvas.art').forEach((c) => { if (c.offsetParent) draw(c, now / 1000) })
     }

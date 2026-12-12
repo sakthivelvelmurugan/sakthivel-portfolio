@@ -1,0 +1,16 @@
+/* clearer text inside and outside the open book */
+html body.open #panel { font-optical-sizing: auto; font-weight: 440; backdrop-filter: none; }
+html body .lbl, html body .run, html body dt, html body .chips span, html body .facts span, html body .score span { font-weight: 500; }
+html body .lbl, html body dt { opacity: 0.88; font-size: 14px; }
+html body .run { opacity: 0.85; }
+html body .card small, html body .score small, html body .board small { opacity: 0.9; font-size: 0.95rem; }
+html body .line p { opacity: 0.94; }
+html body .facts span, html body .score span { opacity: 0.92; font-size: 14px; }
+html body .chips span { font-size: 13px; padding: 4px 11px; }
+html body #panel p, html body #panel li, html body #panel strong { text-shadow: none; }
+.banner::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.38) 52%, rgba(0, 0, 0, 0) 100%); pointer-events: none; }
+html body .banner > :not(canvas) { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 3px 16px rgba(0, 0, 0, 0.5); }
+html body .banner p:last-child { font-weight: 500; }
+html body .top, html body .sub { font-weight: 500; }
+html body.open .top, html body.open .sub { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35); }
+html body #tabs button, html body .pills > *, html body .btn { font-weight: 500; letter-spacing: 0.01em; }

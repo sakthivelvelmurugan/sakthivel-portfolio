@@ -1,0 +1,3 @@
+body #panel, body .marquee, body #flip { transition: none; }
+body #panel { transform-origin: left center; }
+body:not(.open) { transition-duration: 0.55s; }

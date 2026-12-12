@@ -38,3 +38,17 @@ if (panel && quick && qv && tabs && fl) {
 import './sections.js'
 
 import './covers.js'
+
+import './motion.css'
+
+import './reveal.js'
+
+import './polish.js'
+
+import './theme.js'
+
+import './finish.css'
+
+import './stage.js'
+
+import './final.css'

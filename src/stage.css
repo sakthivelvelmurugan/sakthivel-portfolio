@@ -1,0 +1,20 @@
+#stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
+body.open #stage { opacity: 1; }
+body.qv #stage { opacity: 0; }
+#stage i, #stage b { position: absolute; display: block; }
+
+.b1 { width: 80vmax; height: 80vmax; left: -28vmax; top: -6vmax; background: radial-gradient(circle, color-mix(in srgb, var(--bk, #2f4a3e) 75%, #fff) 0%, transparent 62%); opacity: .5; animation: drift1 26s ease-in-out infinite alternate paused; transition: background .8s; }
+.b2 { width: 70vmax; height: 70vmax; right: -24vmax; bottom: -34vmax; background: radial-gradient(circle, color-mix(in srgb, var(--bk, #2f4a3e) 55%, #000) 0%, transparent 62%); opacity: .9; animation: drift2 32s ease-in-out infinite alternate paused; }
+body.open .b1, body.open .b2 { animation-play-state: running; }
+@keyframes drift1 { to { transform: translate3d(9vw, 7vh, 0) scale(1.12); } }
+@keyframes drift2 { to { transform: translate3d(-8vw, -6vh, 0) scale(1.1); } }
+
+.grid { inset: 0; background-image: linear-gradient(rgba(241, 230, 208, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(241, 230, 208, .05) 1px, transparent 1px); background-size: 56px 56px; -webkit-mask-image: radial-gradient(ellipse at 18% 55%, #000, transparent 68%); mask-image: radial-gradient(ellipse at 18% 55%, #000, transparent 68%); }
+.grain { inset: 0; opacity: .08; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+.mark { left: 2vw; bottom: 70px; font: 400 min(22vw, calc(200vw / var(--n, 10))) / .8 'Instrument Serif', Georgia, serif; color: transparent; -webkit-text-stroke: 1px rgba(241, 230, 208, .17); white-space: nowrap; user-select: none; }
+.mark.in { animation: markin 1.2s var(--ease, cubic-bezier(.2, .8, .2, 1)) both; }
+@keyframes markin { from { opacity: 0; transform: translateX(-5vw); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 800px) { .mark { bottom: auto; top: 96px; font-size: min(26vw, calc(210vw / var(--n, 10))); } }
+@media (prefers-reduced-motion: reduce) { .b1, .b2 { animation: none; } .mark.in { animation-duration: .01s; } #stage { transition-duration: .01s; } }

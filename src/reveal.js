@@ -1,6 +1,6 @@
 const panel = document.querySelector('#panel')
 
-if (panel) {
+if (panel && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const EASE = 'cubic-bezier(.2,.8,.2,1)'
   const GROUP = '.cards,.flow,.line,.score,.board,.facts,.chips'
@@ -43,6 +43,7 @@ if (panel) {
         })
         g.style.setProperty('--hi', cs.getPropertyValue('--hi'))
         g.setAttribute('aria-hidden', 'true')
+        g.inert = true
         g.append(...old)
         document.body.append(g)
         g.animate(

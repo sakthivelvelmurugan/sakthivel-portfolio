@@ -1,26 +1,44 @@
-import { html, BOOKS, P } from './data.js'
+import { mark } from './marks.js'
+import { html, BOOKS, P, profile, ratings, platformLogos } from './data.js'
+import { photoLink, portrait } from './photos.js'
+import { results, resultCard } from './arena.js'
 import './covers.css'
 
-const link = (h, t, c = '') => `<a class="btn ${c}" href="${h}" target="_blank" rel="noreferrer">${t}</a>`
-const banner = (color, small, title, text) => `<header class="banner" style="--pc:${color}"><small>${small}</small><p class="hero">${title}</p><p>${text}</p></header>`
+const link = (h, t, c = '') => `<a class="btn ${c}" href="${h}" target="_blank" rel="noreferrer">${mark(t)}${t}</a>`
+const banner = (color, small, title, text, photo) => `<header class="banner featured" style="--pc:${color}">
+  <div><small>${small}</small><p class="hero">${title}</p><p>${text}</p></div>
+  ${photoLink(photo)}
+</header>`
 
 html.about = () => `
-  ${banner('#2f5f4a', 'Coimbatore | CSBS at KIT, 2024 to 2028', 'Full-stack developer who ships.', 'I build REST APIs in Java and Spring Boot, and like problems that take a few tries to crack.')}
-  <div class="facts"><div><b>600+</b><span>LeetCode solves</span></div><div><b>1814</b><span>LeetCode max rating</span></div><div><b>8.26</b><span>CGPA out of 10</span></div></div>
-  <h3>How I work</h3>
-  <ol class="flow"><li>Build REST APIs in Java and Spring Boot</li><li>Ship with Docker, Railway and Vercel</li><li>Sharpen problem solving in rated contests</li></ol>
-  <div class="intro"><div class="photo">Photo</div><div><p class="lead">Open to internships and full-time roles.</p><div class="row"><a class="btn solid" href="/Sakthivel_Resume.pdf" download>Download resume</a>${link(P.github, 'GitHub')}${link(P.linkedin, 'LinkedIn')}</div></div></div>`
+  ${banner('#2f5f4a', 'KIT, Coimbatore · Class of 2028', 'Hi, I’m Sakthi.', profile.intro, portrait)}
+  <p>I study Computer Science and Business Systems at Kalaignar Karunanidhi Institute of Technology in Coimbatore.</p>
+  <div class="facts"><div><b>1,300+</b><span>Coding problems solved</span></div><div><b>Top 60</b><span>Buildathon 2026 Grand Finalist</span></div><div><b>8.26</b><span>CGPA out of 10</span></div></div>
+  <h3>What I’ve built</h3>
+  <ol class="flow">
+    <li>RepoDNA can spot circular dependencies without running the code you upload.</li>
+    <li>I spent about 20 days learning Rust to write ErrorLens. It explains compiler errors in the terminal.</li>
+    <li>For the Amazon ML Challenge, I built a pipeline to match 1.7 million business records across three sources.</li>
+  </ol>
+  <p>I also worked on middleware to protect data privacy for Smart India Hackathon. I hold MongoDB certifications in Vector Search, RAG and AI Agents.</p>
+  <h3>Competitive programming</h3>
+  <p>I compete on LeetCode, CodeChef, Codeforces and AtCoder. At Buildathon 2026, my team placed 36th out of 270 teams in the first round and advanced to the Grand Finale.</p>
+  <div class="intro"><div><p class="lead">${profile.availability}</p><div class="row"><a class="btn solid" href="/Sakthivel_Resume.pdf" download>Download resume</a>${link(P.github, 'GitHub')}${link(P.linkedin, 'LinkedIn')}</div></div></div>`
 
-const RATINGS = [['LeetCode', 1814, '600+ solved', 'Top 7.89% globally, 4 badges'], ['CodeChef', 1524, '960+ problems', '2 star, best rank 472'], ['Codeforces', 1045, '37 solved', 'Newbie']]
-const RESULTS = [['1st', 'RRR Coding Contest', 'Intellina 2026 at CIT'], ['5th', 'STRUCTX DSA Hackathon', '150+ participants'], ['30th', 'CODEXTREME 24-hour DSA Hackathon', '200+ participants'], ['1219th', 'Amazon ML Challenge 2026', 'Business Entity Resolution']]
+const [winner, ...otherResults] = results
 
 html.arena = () => `
-  ${banner('#4a1f45', 'Contests and wins', '1st place', 'RRR Coding Contest, Intellina 2026 at CIT')}
-  <h3>Max ratings</h3>
-  <div class="score">${RATINGS.map(([s, n, a, b]) => `<div><span>${s}</span><b>${n}</b><strong>${a}</strong><small>${b}</small></div>`).join('')}</div>
-  <h3>Results</h3>
-  <ol class="board">${RESULTS.map(([r, t, d]) => `<li><b>${r}</b><div><strong>${t}</strong><small>${d}</small></div></li>`).join('')}</ol>
-  <p class="lead">150+ rated contests across four platforms, under timed conditions.</p>`
+  ${banner('#4a1f45', winner.detail, winner.rank + ' place', winner.event, winner.images[0])}
+  <h3>More results</h3>
+  <ol class="board">${otherResults.map(resultCard).join('')}</ol>
+  <div class="row">${link(P.linkedin + 'recent-activity/all/', 'View LinkedIn posts')}</div>`
+
+html.competitive = () => `
+  <header class="banner" style="--pc:#174b46"><p class="hero">150+ rated contests</p><p>I’ve solved over 1,300 problems across LeetCode, CodeChef, Codeforces and AtCoder.</p></header>
+  ${platformLogos()}
+  <h3>Peak ratings</h3>
+  <div class="score">${ratings.map(([s, n, a, b]) => `<div><span>${s}</span><b>${n}</b><strong>${a}</strong><small>${b}</small></div>`).join('')}</div>
+`
 
 const panel = document.querySelector('#panel')
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -37,6 +55,7 @@ const decorate = () => {
   const body = panel.querySelector('#pg'), on = document.querySelector('#tabs .on')
   if (!body || !on || !window.__scenes) return
   const i = +on.dataset.i, book = BOOKS[i]
+  if (book.id === 'certs' || book.id === 'skills') return
   if (!body.querySelector('.banner')) {
     const head = document.createElement('header')
     head.className = 'banner'
@@ -46,10 +65,10 @@ const decorate = () => {
       const label = hero.nextElementSibling
       head.append(hero)
       if (label && label.matches('.lbl')) head.append(label)
-    } else head.innerHTML = `<small>${book.sub}</small><p class="hero">${book.title}</p>`
+    } else head.innerHTML = `<p class="hero">${book.title}</p>`
     body.prepend(head)
   }
-  body.querySelectorAll('.banner').forEach((b) => {
+  body.querySelectorAll('.banner:not(.featured)').forEach((b) => {
     const c = document.createElement('canvas')
     c.className = 'art'
     c.width = c.height = 768

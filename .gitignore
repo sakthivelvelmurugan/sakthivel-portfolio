@@ -3,3 +3,8 @@ dist/
 .env
 .env.*
 !.env.example
+
+backups/local/
+*.bak
+debug.log
+qa/

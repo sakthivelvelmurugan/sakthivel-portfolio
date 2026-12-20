@@ -25,6 +25,6 @@ const sync = () => {
   mark.classList.add('in')
 }
 if (tabs) {
-  new MutationObserver(sync).observe(tabs, { subtree: true, attributes: true, attributeFilter: ['class'] })
+  new MutationObserver(sync).observe(tabs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
   sync()
 }

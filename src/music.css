@@ -1,0 +1,173 @@
+/* One compact set of controls follows the walnut cabinet. */
+.stream { position:fixed; left:-1000px; top:0; width:320px; height:160px; pointer-events:none; }
+#gramophone[hidden], #record-switch[hidden], #record-controls[hidden] { display:none; }
+#gramophone {
+  position:fixed; z-index:2; padding:0; border:0; background:none; border-radius:6px;
+  left:var(--player-x); top:var(--player-y); transform:translate(-50%,-100%); touch-action:manipulation;
+  width:calc(1.14 * var(--unit)); height:calc(1.46 * var(--unit));
+}
+#gramophone:not(.playing) .notes { display:none; }
+
+#record-controls {
+  position:fixed; z-index:15; width:min(246px, calc(100% - 16px));
+  top:67px; right:clamp(9px, 3vw, 54px); padding:8px 10px 6px; border-radius:9px;
+  color:#ffe4a6; border:1px solid #421d10;
+  background:
+    linear-gradient(#ffcf8244, transparent 8%, #17040029 87%, #240f08a6),
+    repeating-linear-gradient(2deg, #2a0e0426 0 1px, transparent 1px 4px, #eba95512 4px 5px, transparent 5px 8px),
+    linear-gradient(115deg,#4b2012,#864123 43%,#602b16 83%,#4c200f);
+  box-shadow:0 1px 0 #ffdb8c inset, 0 -2px 1px #2e120a inset,
+    0 0 0 2px #ce975455 inset,0 2px 0 #30170e,0 5px 10px #2b110936;
+  animation:show-controls .23s ease-out;
+}
+@keyframes show-controls { from { opacity:0; transform:translateY(-6px); } }
+.plate {
+  margin:0 1px; height:27px; display:flex; justify-content:center; align-items:center; position:relative; overflow:hidden;
+  font:500 13.5px/1.1 var(--serif); white-space:nowrap; color:#30190b;
+  border:1px solid #3d1c0b; border-radius:4px; letter-spacing:-.012em;
+  background:linear-gradient(105deg,#d5a35d,#ffedb4 31%,#edc17d 72%,#ffdda2);
+  box-shadow:0 1px 1px #1e0806,0 0 0 1px #fff4bcaa inset,0 0 0 3px #96633655 inset;
+  text-shadow:0 1px 0 #fff3bc99;
+}
+.plate span { flex:none; }
+.plate::before,.plate::after {
+  content:""; position:absolute; width:5px; height:5px; border-radius:50%;
+  background:linear-gradient(135deg,#7a4c1e 40%,#382008 41% 55%,#c59450 56%);
+  box-shadow:0 1px 1px #fff2ac;
+}
+.plate::before { left:7px; }
+.plate::after { right:7px; }
+.record-keys { display:flex; align-items:center; margin-top:3px; }
+.record-keys button {
+  color:inherit; display:grid; place-items:center; border-radius:50%; position:relative;
+  width:36px; height:36px; flex:none; padding:0;
+}
+.record-keys svg { display:block; width:17px; height:17px; fill:currentColor; filter:drop-shadow(0 1px 1px #180905); }
+.record-keys button:hover { background:#ffe5a81f; color:white; }
+#record-play::before {
+  content:""; position:absolute; inset:3px; border-radius:50%;
+  background:linear-gradient(145deg,#fff1c5,#dba453 78%,#ffd58b);
+  box-shadow:0 0 0 1px #4d210c, 0 2px 2px #220e09, inset 0 1px 0 #fff9e7;
+}
+#record-play svg { position:relative; fill:#351b0d; filter:none; width:16px; }
+#record-play.loading::before { border:2px solid #ffdfa3; border-top-color:#643719; animation:record-load 1s linear infinite; }
+@keyframes record-load { to { transform:rotate(1turn); } }
+#record-play:hover::before { filter:brightness(1.14); }
+.record-keys button:active { transform:translateY(1px); }
+#record-mute { margin-left:4px; }
+#record-mute svg { width:19px; height:19px; }
+#record-volume {
+  appearance:none; flex:1; min-width:0; height:36px; margin-right:3px;
+  background:linear-gradient(to right,#ffdb91 var(--level),#c68d5e var(--level)) no-repeat center / 100% 4px;
+  cursor:pointer; accent-color:#f7c77c;
+}
+#record-volume::-webkit-slider-thumb {
+  appearance:none; width:14px; height:14px; border-radius:50%; background:linear-gradient(145deg,#fff2bf,#c58937);
+  box-shadow:0 0 0 1px #4d210c,0 1px 3px #331207,inset 0 1px 0 #fff9df;
+}
+#record-volume::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:#f7c77c; border:1px solid #4d210c; }
+#record-volume:focus-visible { outline:2px solid #fff6e3; outline-offset:2px; border-radius:4px; }
+@media(forced-colors:active) {
+  #record-volume { appearance:auto; }
+  #record-play svg { fill:ButtonText; }
+  .plate { color:CanvasText; }
+}
+html body .top #record-switch {
+  display:inline-grid; place-items:center; padding:0; width:36px; flex:none;
+  position:relative;
+}
+#record-switch.playing::after {
+  content:""; position:absolute; top:0; right:1px; background:#38764c; width:8px; height:8px;
+  border:1px solid #fff7db; border-radius:50%;
+}
+html body .top #record-switch[hidden] { display:none; }
+@media (max-width:860px), (max-height:540px) {
+  html body .top .signature { display:none; }
+  html body .top nav { gap:4px; margin-left:auto; width:auto; }
+  html body .top .btn { font-size:11px; padding:7px 8px; }
+  html body .top { padding-right:7px; }
+  #record-controls { top:58px; right:9px; }
+}
+@media(max-width:430px) {
+  html body #sound { font-size:0; width:34px; }
+  #sound::after { content:'FX'; font:600 12px var(--mono); }
+  #sound[aria-pressed=true] { background:var(--ink); color:var(--paper); }
+}
+@media(max-height:540px) {
+  html body.open .top { padding-left:15px; }
+  #record-controls { top:48px; }
+}
+@media(max-height:540px) {
+  .record-keys { margin-top:1px; }
+}
+@media(max-width:360px) {
+  html body .top nav { gap:3px; }
+  html body .top .btn { padding-inline:6px; }
+}
+@media(max-height:540px) and (max-width:540px) {
+  html body.open .top {
+    width:42px; height:42px; top:auto; bottom:6px; right:4px; padding:0;
+    left:auto; overflow:visible; z-index:7;
+  }
+  html body.open .top nav { display:flex; }
+  html body.open .top nav > :not(#record-switch) { display:none; }
+  html body.open.pages #tabs { right:51px; }
+  html body.open #record-controls { top:auto; bottom:55px; }
+  html body.open .sub { left:2px; }
+  html body.open .sub #back { font-size:10px; }
+  html body.pages #flip { right:5px; }
+  html body.pages #flip #fl { font-size:10px; }
+  #fl::after { content:''; }
+}
+/* The shelf uses the model's own wood, feet and brass rails. The toolbar
+   fallback keeps its independent controls when the cabinet is out of view. */
+#record-controls.docked {
+  z-index:3; right:auto; left:var(--player-x);
+  top:calc(var(--player-y) - .164 * var(--unit));
+  transform:translate(-50%,-100%);
+  width:var(--face-width); height:var(--face-height);
+  margin:0; padding:2px 0 0; background:none; border:0; border-radius:0;
+  animation:none; box-shadow:none;
+}
+main:has(#record-controls.docked:not([hidden])) #gramophone {
+  top:calc(var(--player-y) - .164 * var(--unit) - var(--face-height));
+  height:calc(1.08 * var(--unit));
+  width:calc(var(--face-width) * 1.1);
+}
+.docked .plate {
+  margin:0; height:18px; padding:0 2px; border-radius:2px;
+  font:400 clamp(12px, calc(var(--face-width) * .117), 15px)/1 var(--display);
+  letter-spacing:0; text-align:center;
+  box-shadow:inset 0 0 0 1px #fff4bc88,0 1px 1px #270f06;
+}
+.docked .plate::before,.docked .plate::after { display:none; }
+.docked .record-keys { margin:0; display:grid; grid-template-columns:repeat(4,1fr); }
+.docked .record-keys button { width:100%; height:24px; margin:0; }
+.docked .record-keys svg { width:12px; height:12px; }
+.docked #record-play::before { width:18px; height:18px; margin:auto; inset:0; }
+.docked #record-play svg { width:11px; }
+.docked #record-mute { margin:0; }
+.docked #record-mute svg { width:14px; height:14px; }
+.docked #record-volume {
+  grid-column:1/-1; width:calc(100% - 8px); height:24px; margin:0 auto;
+  padding:0 0 12px; background-position:center 5px; background-size:100% 2px;
+}
+.docked #record-volume::-webkit-slider-thumb { width:9px; height:9px; }
+.docked #record-volume::-moz-range-thumb { width:9px; height:9px; }
+.docked #record-volume:focus-visible { outline-offset:-1px; }
+
+.notes { position:absolute; left:42%; top:24%; pointer-events:none; }
+.notes i {
+  --drift:-28px; position:absolute; font:700 20px/1 Georgia,serif; color:#472a17;
+  text-shadow:0 0 4px #ffdfa5; opacity:0; animation:drift 3.6s ease-out infinite;
+}
+.notes i:nth-child(2) { --drift:-6px; animation-delay:1.2s; font-size:16px; }
+.notes i:nth-child(3) { --drift:-46px; animation-delay:2.4s; font-size:18px; }
+.dark .notes i { color:#ffe6a1; text-shadow:0 1px 4px #341508; }
+@keyframes drift {
+  0% { transform:translate(-2px,0) scale(.48) rotate(-20deg); }
+  22% { opacity:.95; transform:translate(-15px,-19px) rotate(-9deg); }
+  62% { opacity:.8; transform:translate(var(--drift),-44px) rotate(13deg); }
+  100% { transform:translate(calc(var(--drift) - 16px),-72px) scale(.75) rotate(-12deg); }
+}
+@media(prefers-reduced-motion:reduce) { .notes { display:none; } }

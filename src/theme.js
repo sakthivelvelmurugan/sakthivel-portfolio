@@ -8,7 +8,7 @@ const paint = () => {
   if (on) document.body.style.setProperty('--bk', BOOKS[+on.dataset.i].color)
 }
 if (tabs) {
-  new MutationObserver(paint).observe(tabs, { subtree: true, attributes: true, attributeFilter: ['class'] })
+  new MutationObserver(paint).observe(tabs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
   paint()
 }
 

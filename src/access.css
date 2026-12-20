@@ -1,0 +1,122 @@
+/* Technology marks are decorative. The adjacent text provides the name. */
+.tech-mark { flex:none; object-fit:contain; vertical-align:middle; }
+.mast small, .mast small span, .chips span, .row a.btn { display:inline-flex; align-items:center; gap:7px; }
+.mast small { gap:18px; }
+.mast .tech-mark { width:18px; height:18px; }
+html body .chips span { padding:6px 12px; line-height:1.45; font-size:13px; }
+:is(.dark,.open) .tech-mark, .solid .tech-mark {
+  background:#fff; border-radius:5px; padding:2px; width:24px; height:24px;
+}
+html body .mast .tech-mark { width:19px; height:19px; }
+html body .mast { top:max(70px,calc(var(--shelf-top,225px) - clamp(158px,19vh,208px))); }
+.overview { max-width:760px; margin:auto; padding:32px 0; border-bottom:1px solid currentColor; }
+.overview h2 { font:400 clamp(44px,7vw,72px)/1 var(--display); }
+.overview p { margin:16px 0; max-width:64ch; }
+.overview nav, .project-links { gap:10px; margin:16px 0; }
+#cv-about .banner, #cv-about .intro { display:none; }
+#quick section:focus-visible { outline-offset:-3px; }
+body:is(.open,.qv) nav.sr-only, .reader nav.sr-only { display:none; }
+nav.sr-only:focus-within { width:min(92vw,550px); max-height:70dvh; overflow:auto; white-space:normal; }
+html body :is(button,a,[tabindex]):focus-visible,html body #panel:focus-visible {
+  outline:3px solid #fff; outline-offset:2px; box-shadow:0 0 0 7px #153446;
+}
+html body #tabs button:focus-visible { outline:2px solid currentColor; outline-offset:-4px; box-shadow:none; }
+html body #panel :is(.run,.lbl,.card small,.board small,.score small) { opacity:.95; }
+html body .flow li::before { opacity:.85; }
+html body #panel, html body #quick { overflow-wrap:anywhere; }
+html body .top .btn, #back { white-space:nowrap; min-height:36px; }
+html body .top a.btn { display:inline-flex; align-items:center; }
+html body #panel .pnav button { min-height:40px; }
+body #tabs button { min-height:34px; }
+#panel, #quick { scroll-padding:12px; }
+html body #panel .flow li::after { display:none; }
+.flow { gap:10px; }
+@media(max-width:850px), (orientation:portrait) {
+  html body .mast { top:max(64px,calc(var(--shelf-top,340px) - clamp(158px,21vw,195px))); }
+  html body.open #panel { top:102px; bottom:calc(84px + env(safe-area-inset-bottom)); }
+  html body.open.pages #panel { bottom:calc(138px + env(safe-area-inset-bottom)); }
+  html body.pages #flip { bottom:calc(82px + env(safe-area-inset-bottom)); }
+  body .pills { bottom:calc(82px + env(safe-area-inset-bottom)); }
+}
+@media(max-height:710px) {
+  html body .mast { top:max(70px,calc(var(--shelf-top,200px) - 142px)); }
+}
+@media(max-width:680px) {
+  html body .top { height:58px; padding-inline:10px; }
+  html body .top nav { gap:4px; }
+  html body .top .btn { padding:8px; font-size:11px; }
+  html body .signature b,html body .signature span { display:none; }
+  .mast small { gap:10px; letter-spacing:0; }
+  .mast small span { gap:4px; }
+  #sound { min-width:0; }
+  html body .chips span { padding:6px 10px; }
+  html body #quick { top:58px; }
+}
+@media(max-height:540px) {
+  html body .top { height:50px; padding-inline:10px; }
+  html body .top .btn { padding:7px 10px; font-size:11px; }
+  html body .top .signature { display:none; }
+  html body .top { justify-content:flex-end; }
+  html body:not(.open) .top { justify-content:center; }
+  html body.open .sub { left:10px; top:11px; }
+  html body.open .top { left:145px; }
+  html body .sub #back { font-size:12px; }
+  html body.open.pages #panel { top:54px; bottom:60px; }
+  html body.pages #flip { bottom:8px; width:40%; left:0; gap:4px; }
+  html body #flip button { padding:5px 8px; }
+  html body #flip #fl { font-size:11px; }
+  html body.pages #tabs { left:40%; right:8px; transform:none; bottom:6px; }
+  html body #quick { top:50px; }
+  body .pills { bottom:60px; }
+}
+@media(max-height:540px) and (max-width:540px) {
+  html body.open .top { display:none; }
+  html body.open .sub { top:7px; }
+  html body.pages #flip { width:auto; top:4px; bottom:auto; right:8px; left:auto; }
+  html body.pages #tabs { left:8px; }
+  html body.open.pages #panel { top:46px; }
+}
+@media(max-width:365px) { .mast small { font-size:11px; } html body .top .btn { padding-inline:6px; } }
+@media(forced-colors:active) {
+  html body #tabs button.on { outline:2px solid Highlight; }
+  .mast, .top, .sub { background:Canvas; color:CanvasText; }
+}
+
+#keyboard { position:fixed; left:12px; top:-150px; z-index:50; padding:12px; border-radius:6px; color:#fff; background:#182d2d; }
+#keyboard:focus { top:12px; }
+html body #quick:focus-visible { outline:2px solid currentColor; outline-offset:-3px; box-shadow:none; }
+html body .overview nav a { min-height:44px; }
+html body #quick .card small, html body #quick .lbl { opacity:.9; }
+@media(max-width:540px) and (max-height:540px) {
+  html body.open .top { display:flex; left:auto; width:1px;height:1px;overflow:hidden; }
+  html body.open .top nav { display:none; }
+}
+
+#app canvas { width:100%; height:100%; }
+@media (min-width:1760px) and (min-height:990px) {
+  body { zoom:var(--ui-scale,1); }
+  html body .mast strong { font-size:110px; }
+  html body .mast { top:max(70px,calc(var(--shelf-top,275px) - 188px)); }
+  html body.open #panel { padding:30px 40px; }
+  html body .hero { font-size:3.3rem; }
+}
+
+html body .mast small {
+  display:block; margin:0 auto; width:min(94%,800px); text-wrap:balance;
+  font:italic 450 clamp(15px,min(2.15vh,2.4vw),21px)/1.28 var(--serif); letter-spacing:-.015em;
+}
+@media(max-height:710px) { html body .mast small { font-size:15px; } }
+@media(max-width:510px) { html body .mast small { max-width:29ch; } }
+.credential { display:block; margin-top:12px; font:500 12px/1.5 var(--mono); }
+.credential img { display:block; margin:0 auto 10px; width:100%; max-height:290px; object-fit:contain; }
+.credential span { text-decoration:underline; text-underline-offset:4px; }
+.toolkit { display:grid; gap:16px; margin:18px 0; }
+.specialty { padding:20px; border:1px solid color-mix(in srgb,currentColor 25%,transparent); border-radius:12px; }
+.specialty small { font:500 12px/1.4 var(--mono); }
+html body .specialty h3 { font:500 1.55rem/1.25 var(--serif); letter-spacing:-.03em; text-transform:none; margin:8px 0; }
+.specialty p { max-width:56ch; }
+.specialty .chips { margin:14px 0 0; }
+
+.cards:has(.credential) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.cards:has(.credential) .card { min-width:0; }
+@media (max-width:600px) { .cards:has(.credential) { grid-template-columns:1fr; } }

@@ -11,27 +11,22 @@ if (panel && quick && qv && tabs && fl) {
   live.setAttribute('aria-live', 'polite')
   document.body.append(live)
   const say = (t) => { live.textContent = t }
-  let section = 'About', shown = false, back = null
-  panel.tabIndex = -1
+  let section = 'About', shown = false
+  panel.tabIndex = 0
   quick.tabIndex = -1
 
-  watch(tabs, { subtree: true, attributes: true, attributeFilter: ['class'] }, () => {
+  watch(tabs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }, () => {
     const t = tabs.querySelector('.on')?.textContent
     if (t && t !== section) { section = t; say(t + ' section') }
   })
   watch(fl, { childList: true }, () => {
     if (document.body.classList.contains('pages')) say(section + ', ' + fl.textContent)
   })
-  watch(panel, { subtree: true, attributes: true, attributeFilter: ['hidden'] }, () => {
-    const t = panel.querySelector('.pager span')?.textContent
-    if (t) say(section + ', ' + t)
-  })
   watch(panel, { attributes: true, attributeFilter: ['class'] }, () => {
     const now = panel.classList.contains('show')
     if (now === shown) return
     shown = now
-    if (now) { back = document.activeElement; panel.focus({ preventScroll: true }) }
-    else if (panel.contains(document.activeElement)) { document.activeElement.blur(); back?.focus({ preventScroll: true }) }
+    if (now) panel.focus({ preventScroll: true })
   })
   watch(quick, { attributes: true, attributeFilter: ['hidden'] }, () => (quick.hidden ? qv : quick).focus({ preventScroll: true }))
 }
@@ -52,3 +47,15 @@ import './finish.css'
 import './stage.js'
 
 import './final.css'
+
+const keyboard = $('#keyboard')
+function shortcuts(enabled) {
+  window.singleKeyShortcuts = enabled
+  keyboard.textContent = 'Single-key shortcuts ' + (enabled ? 'on' : 'off')
+  keyboard.setAttribute('aria-pressed', String(enabled))
+}
+keyboard.onclick = () => {
+  shortcuts(!window.singleKeyShortcuts)
+  try { localStorage.setItem('shortcuts', String(window.singleKeyShortcuts)) } catch {}
+}
+try { shortcuts(localStorage.getItem('shortcuts') !== 'false') } catch { shortcuts(true) }

@@ -1,32 +1,52 @@
+import { labels, mark } from './marks.js'
+import { campus, photoLink } from './photos.js'
+export const profile = {
+  intro: 'I build backend systems with Java and Spring Boot. I’m especially interested in how AI can help developers understand code. As a software engineering intern at Litz Tech, I built and deployed CommentBox, an AI tool that generates code documentation.',
+  availability: 'I’m looking for a software engineering internship at a product company.'
+}
 export const P = { email: 'sakthivelvelmurugan2328@gmail.com', linkedin: 'https://www.linkedin.com/in/sakthivelvelmurugan/', github: 'https://github.com/sakthivelvelmurugan', certs: 'https://www.linkedin.com/in/sakthivelvelmurugan/details/certifications/' }
 export const BOOKS = [
-  { id: 'about', title: 'About', sub: 'Who I am', color: '#2f4a3e' },
-  { id: 'experience', title: 'Experience', sub: 'Litz Tech India', color: '#7a3b2e' },
-  { id: 'projects', title: 'Projects', sub: 'Things I shipped', color: '#2b3a55' },
-  { id: 'skills', title: 'Skills', sub: 'Tools I use', color: '#8a6d3b' },
-  { id: 'arena', title: 'Arena', sub: 'Contests and wins', color: '#4b3b5c' },
-  { id: 'education', title: 'Education', sub: 'KIT, Coimbatore', color: '#3d5a5a' },
-  { id: 'certs', title: 'Certifications', sub: 'Verified learning', color: '#6b4a3a' },
-  { id: 'contact', title: 'Contact', sub: 'Say hello', color: '#26262b' },
+  { id: 'about', title: 'About', color: '#2f4a3e' },
+  { id: 'experience', title: 'Experience', color: '#7a3b2e' },
+  { id: 'projects', title: 'Projects', color: '#2b3a55' },
+  { id: 'skills', title: 'Skills', color: '#8a6d3b' },
+  { id: 'arena', title: 'Arena', color: '#4b3b5c' },
+  { id: 'competitive', title: 'Competitive Programming', color: '#174b46' },
+  { id: 'education', title: 'Education', color: '#3d5a5a' },
+  { id: 'certs', title: 'Certifications', color: '#6b4a3a' },
+  { id: 'contact', title: 'Contact', color: '#26262b' },
 ]
-const A = (h, t, c = '') => `<a class="btn ${c}" href="${h}" target="_blank" rel="noreferrer">${t}</a>`
-const chips = (a) => `<div class="chips">${a.map((s) => `<span>${s}</span>`).join('')}</div>`
-const cards = (a) => `<div class="cards">${a.map(([n, t, s = '']) => `<div class="card"><b class="num">${n}</b><strong>${t}</strong><small>${s}</small></div>`).join('')}</div>`
+export const ratings = [
+  ['LeetCode', 1814, '600+ solved', 'Top 7.89% globally, 4 badges'],
+  ['CodeChef', 1524, '960+ problems', '2 star, best rank 472'],
+  ['Codeforces', 1045, '37 solved', 'Newbie']
+]
+export const platforms = [...ratings.map(([name]) => name), 'AtCoder']
+export const logoPath = name => '/' + name.toLowerCase() + '.png'
+export const platformLogos = (names = platforms) => `<div class="platform-logos">${names.map(name =>
+  `<span><img src="${logoPath(name)}" width="32" height="32" alt="">${name}</span>`).join('')}</div>`
+const A = (h, t, c = '') => `<a class="btn ${c}" href="${h}" target="_blank" rel="noreferrer">${mark(t)}${t}</a>`
+const chips = (a) => `<div class="chips">${labels(a)}</div>`
+export const certificates = [
+  ['90%', 'Programming in Java', 'NPTEL Gold Elite, 2025', '/certificates/java.jpg'],
+  ['NVIDIA', 'Fundamentals of Deep Learning', 'April 2026', '/certificates/nvidia.jpg'],
+  ['81%', 'Cloud Computing', 'NPTEL Silver Elite, 2026'],
+  ['C++', 'C++ Programming Course', 'Microsoft / Coursera, 2025']
+]
+export const certificateLink = (image, course) => `<a href="${image}" target="_blank" rel="noopener" class="credential"><img src="${image}" alt="${course} certificate awarded to Sakthivel V"><span>View certificate ↗</span></a>`
+const cards = (a) => `<div class="cards">${a.map(([n, t, s = '', image]) => `<div class="card"><b class="num">${n}</b><strong>${t}</strong><small>${s}</small>${image ? certificateLink(image,t) : ''}</div>`).join('')}</div>`
 const hero = (t, s) => `<p class="hero">${t}</p><p class="lbl">${s}</p>`
-const proj = (d, tag, name, pts, stack, repo) => `<article>${hero(name, `${tag} | ${d}`)}<div class="cards">${pts.map((p) => `<div class="card">${p}</div>`).join('')}</div>${chips(stack)}<div class="row">${A(repo, 'View on GitHub', 'solid')}<span class="btn off">Live demo coming soon</span></div><div class="shot">Screenshot goes here</div></article>`
 
+export const skills = [
+  ['Backend engineering', ['Java 21', 'Spring Boot', 'Spring WebFlux', 'OpenRouter API', 'Apache Tika', 'Maven'], 'I built a non-blocking API that turns Java, Python and C++ code into documentation.', 'CommentBox'],
+  ['Full-stack development', ['React', 'TypeScript', 'Python', 'PostgreSQL', 'Redis', 'Docker'], 'I mapped dependencies and flagged circular references without running the uploaded code.', 'RepoDNA'],
+  ['Machine learning', ['Python', 'LightGBM', 'scikit-learn', 'Pandas', 'RapidFuzz', 'BM25S'], 'I matched 1.73 million business records across three sources using text search and a ranking model.', 'Amazon ML Challenge'],
+  ['Deployment', ['Docker', 'Railway', 'Vercel', 'Git', 'GitHub'], 'I deployed the API on Railway and the web app on Vercel, then fixed a cold start with scheduled health checks.', 'Litz Tech India']
+]
 export const html = {
-  about: () => `${hero('Full-stack developer who ships.', 'Coimbatore | CSBS at KIT, 2024 to 2028')}<p class="lead">I build REST APIs in Java and Spring Boot, ship them with Docker, and like problems that take a few tries to crack.</p>${cards([['600+', 'LeetCode solves'], ['1814', 'LeetCode max rating'], ['1', 'Production AI tool']])}<div class="row"><a class="btn solid" href="/Sakthivel_Resume.pdf" download>Download resume</a>${A(P.github, 'GitHub')}</div><div class="photo">Photo</div>`,
-  experience: () => `${hero('Software Engineer Intern', 'Litz Tech India Pvt. Limited | May to Jun 2026')}${cards([['Built', 'CommentBox, a production AI documentation tool', 'Java 21, Spring Boot 3.4.5, OpenRouter (Gemini 2.5 Flash)'], ['Deployed', 'End to end with Docker, Railway and Vercel', 'Fixed a production cold start with a scheduled health-check ping'], ['Learned', 'Spring WebFlux on the job', 'Shipped a non-blocking LLM API integration']])}${chips(['Java 21', 'Spring Boot', 'Apache Tika', 'OpenRouter', 'Docker', 'Railway', 'Vercel'])}`,
-  projects: () => [
-    proj('Sep 2026', 'Repository analysis platform', 'RepoDNA', ['Analyzes GitHub/GitLab repositories and ZIP uploads in isolation, without executing the code.', 'Finds circular references, layer violations and complexity hotspots, then scores architecture and code quality.'], ['Java', 'Spring Boot', 'Python', 'React', 'TypeScript', 'PostgreSQL', 'Redis', 'Docker'], 'https://github.com/rohitkumarsundararajan/Repo-DNA'),
-    proj('May 2026', 'AI-powered code documentation', 'CommentBox', ['Documents Java, Python and C++ code using WebFlux and OpenRouter LLMs, with a split-panel web UI.', 'API keys stay client-side; validation and error handling on every API layer.'], ['Java', 'Spring Boot', 'Maven', 'HTML/CSS/JS'], 'https://github.com/sakthivelvelmurugan/COMMENT-BOX'),
-    proj('Nov 2026', 'Expense tracking and forecasting', 'AI Expense Analyzer', ['CSV import, auto-categorization, dashboard, anomaly alerts and budget suggestions.', 'Compared Linear Regression, Random Forest and moving-average forecasts with walk-forward validation.'], ['Python', 'Streamlit', 'SQLite', 'scikit-learn'], 'https://github.com/sakthivelvelmurugan/ai-expense-analyzer'),
-    proj('Sep 2026', 'Amazon ML Challenge', 'Entity Resolution Pipeline', ['Matches about 1.73M business records across 3 sources with hybrid BM25 retrieval.', 'LightGBM with GroupKFold validation and threshold tuning (validation Macro F0.5: 0.563).'], ['Python', 'LightGBM', 'scikit-learn', 'RapidFuzz', 'BM25S', 'Pandas'], 'https://github.com/sakthivelvelmurugan/amazon-ml-entity-resolution'),
-  ].join(''),
-  skills: () => `${hero('Java and Spring Boot first.', 'Full-stack development, software design, DSA, OOP, systems thinking')}${[['Languages', ['Java', 'C', 'C++', 'JavaScript']], ['Backend', ['Spring Boot', 'Spring WebFlux', 'Maven', 'JDBC', 'REST API design']], ['Databases and tools', ['MySQL', 'Git', 'GitHub', 'VS Code']], ['DevOps and AI', ['Docker', 'Railway', 'Vercel', 'OpenRouter API']]].map(([k, v]) => `<h3>${k}</h3>${chips(v)}`).join('')}`,
-  arena: () => `${hero('1st place, RRR Coding Contest', 'Intellina 2026 at CIT')}${cards([['1814', 'LeetCode max rating', '600+ solved, top 7.89%, 4 badges'], ['1524', 'CodeChef max rating', '960+ problems, 2 star, best rank 472'], ['1045', 'Codeforces max rating', '37 solved, Newbie']])}<h3>More results</h3>${cards([['5th', 'STRUCTX DSA Hackathon', '150+ participants'], ['30th', 'CODEXTREME 24-hour Hackathon', '200+ participants'], ['1219th', 'Amazon ML Challenge 2026', 'Business Entity Resolution']])}<p>150+ rated contests across four platforms.</p>`,
-  education: () => `${hero('B.Tech, Computer Science and Business Systems', 'KIT - Kalaignar Karunanidhi Institute of Technology, Coimbatore')}${cards([['8.26', 'CGPA out of 10', '2024 to 2028']])}${chips(['Data Structures and Algorithms', 'Operating Systems', 'DBMS', 'OOP', 'Full Stack Development'])}`,
-  certs: () => `${cards([['90%', 'Programming in Java', 'NPTEL Gold Elite, 2025'], ['81%', 'Cloud Computing', 'NPTEL Silver Elite, 2026'], ['NVIDIA', 'Fundamentals of Deep Learning', '2026'], ['C++', 'C++ Programming Course', 'Microsoft / Coursera, 2025']])}<div class="row">${A(P.certs, 'See all certificates', 'solid')}</div>`,
-  contact: () => `${hero('Let\'s work together.', 'Open to internships and full-time roles. Email is fastest.')}<div class="row"><a class="btn solid" href="mailto:${P.email}">${P.email}</a>${A(P.linkedin, 'LinkedIn')}${A(P.github, 'GitHub')}</div>`,
+  skills: () => '<div class="toolkit">' + skills.map(([title,tools,description,context],i) =>
+    `<div class="specialty"><small>0${i+1} &nbsp; / &nbsp; ${context}</small><h3>${title}</h3><p>${description}</p>${chips(tools)}</div>`).join('') + '</div><h3>Other languages and tools</h3>' + chips(['C','C++','JavaScript','HTML','CSS','JDBC','MySQL','VS Code','Streamlit','SQLite']),
+  education: () => `${hero('B.Tech, Computer Science and Business Systems', 'KIT - Kalaignar Karunanidhi Institute of Technology, Coimbatore')}${photoLink(campus)}${cards([['8.26', 'CGPA out of 10', '2024 to 2028']])}${chips(['Data Structures and Algorithms', 'Operating Systems', 'DBMS', 'OOP', 'Full Stack Development'])}`,
+  certs: () => `${cards(certificates)}<div class="row">${A(P.certs, 'See all certificates', 'solid')}</div>`,
+  contact: () => `${hero('Email me', 'I’m open to internships and full-time roles.')}<div class="row"><a class="btn solid" href="mailto:${P.email}">${P.email}</a>${A(P.linkedin, 'LinkedIn')}${A(P.github, 'GitHub')}</div>`,
 }

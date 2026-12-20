@@ -1,29 +1,28 @@
+import { cabinet, placePlayer } from './music.js'
+import { gramophone } from './gramophone.js'
+import { quickView } from './quick.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as THREE from 'three'
-import '@fontsource-variable/fraunces'
-import '@fontsource-variable/fraunces/wght-italic.css'
-import '@fontsource-variable/jetbrains-mono'
-import '@fontsource/instrument-serif'
-import '@fontsource/instrument-serif/400-italic.css'
-import './style.css'
-import { BOOKS, html } from './data.js'
+import { BOOKS, html, certificates, certificateLink, platforms, logoPath } from './data.js'
+import { pages, printPage, enlarge } from './pages.js'
+import { play } from './sound.js'
 
-if (window.__nogl) { document.body.innerHTML = '<main style="max-width:560px;margin:12vh auto;padding:0 20px;font:16px/1.6 Georgia,serif"><h1>Sakthivel V</h1><p>Full-stack developer. Your browser cannot show the 3D portfolio, so here are the essentials.</p><p><a href="/Sakthivel_Resume.pdf">Resume</a> · <a href="mailto:sakthivelvelmurugan2328@gmail.com">Email</a> · <a href="https://github.com/sakthivelvelmurugan">GitHub</a> · <a href="https://www.linkedin.com/in/sakthivelvelmurugan/">LinkedIn</a></p></main>'; throw new Error('WebGL unavailable') }
+export function init(canvas, context) {
 const $ = (s) => document.querySelector(s)
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const SERIF = '"Fraunces Variable", Georgia, serif', MONO = '"JetBrains Mono Variable", monospace'
-const PAGES = { projects: 4, certs: 3 }
-const D = 2, GAP = 0.04, CT = 0.05, TH = [0.34, 0.5, 0.44, 0.38, 0.52, 0.36, 0.46, 0.3], HS = [3, 2.9, 3.06, 2.94, 3.02, 2.9, 3.08, 2.96]
-let focus = 0, open = false, quick = false, openT = 0, hover = -1, dist = 10, aspect = 1, pj = 0, vh = 5, pg = 0, mqC = []
+const D = 2, GAP = 0.04, CT = 0.05, TH = [0.34, 0.5, 0.44, 0.38, 0.52, 0.47, 0.36, 0.46, 0.3], HS = [3, 2.9, 3.06, 2.94, 3.02, 3.05, 2.9, 3.08, 2.96]
+let focus = 0, open = false, quick = false, openT = 0, hover = -1, dist = 10, aspect = 1, vh = 5, pg = 0
 let dark = false, lampOn = false
 const spin = { x: 0, y: 0, tx: 0, ty: 0 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 /* ---------- renderer: capped resolution, cheap shadows that only refresh when something moves ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
-let prNow = Math.min(window.devicePixelRatio || 1, 1.75)
-renderer.setPixelRatio(prNow)
+const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true, powerPreference: 'high-performance' })
+const maxBuffer = context.getParameter(context.MAX_RENDERBUFFER_SIZE)
+const maxViewport = context.getParameter(context.MAX_VIEWPORT_DIMS)
+let uiScale = 1
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate = false
@@ -48,7 +47,17 @@ ledge.position.set(0, -1.57, -1.1); ledge.receiveShadow = true; scene.add(ledge)
 const tex = (w, h, draw, q = 2) => {
   const c = document.createElement('canvas'); c.width = Math.round(w * q); c.height = Math.round(h * q)
   const g = c.getContext('2d'); g.scale(q, q); draw(g, w, h)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.userData = { g, w, h, draw }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.userData = { g, w, h, draw, resize(scale) {
+    if (scale === q) return
+    // Reallocate only the visible print, avoiding an 8K texture for every hidden leaf.
+    t.dispose()
+    q = scale
+    c.width = Math.round(w * scale)
+    c.height = Math.round(h * scale)
+    g.scale(scale, scale)
+    draw(g, w, h)
+    t.needsUpdate = true
+  } }
   return t
 }
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2
@@ -57,7 +66,7 @@ const r = (k) => { const v = S(k * 91.7) * 43758.5; return v - Math.floor(v) }
 const FOILS = { gold: ['#a98235', '#f6e4a6', '#c9a04a'], copper: ['#a85a2c', '#f6bd92', '#c47a42'] }
 const LOOK = [
   { c: '#2f5f4a', ink: '#f3ead2' }, { c: '#7a1f27', ink: '#fbe6c8' }, { c: '#18284a', ink: '#eef3ff' }, { c: '#c28a22', ink: '#fff4d6' },
-  { c: '#4a1f45', f: 'gold' }, { c: '#1b5260', ink: '#f3ead2' }, { c: '#7d4521', f: 'gold' }, { c: '#26262b', f: 'copper' },
+  { c: '#4a1f45', f: 'gold' }, { c: '#174b46', ink: '#ffebbd' }, { c: '#1b5260', ink: '#f3ead2' }, { c: '#7d4521', f: 'gold' }, { c: '#26262b', f: 'copper' },
 ]
 const foil = (g, key, w, h, m) => { const sx = ((m * 140) % (w * 2.4)) - w * 0.7, gr = g.createLinearGradient(sx - 160, 0, sx + 160, h * 0.5), f = FOILS[key]; gr.addColorStop(0, f[0]); gr.addColorStop(0.5, f[1]); gr.addColorStop(1, f[0]); return gr }
 const circ = (g, x, y, q) => { g.beginPath(); g.arc(x, y, q, 0, TAU); g.stroke() }
@@ -96,18 +105,96 @@ const SCENES = [
     g.fillStyle = '#18284a'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 3
     for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke() } for (let y = 0; y < h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() }
     const R = 104, cx = w / 2, cy = h * 0.37, P = [[0, -R], [R * 0.866, -R / 2], [R * 0.866, R / 2], [0, R], [-R * 0.866, R / 2], [-R * 0.866, -R / 2], [0, 0]]
-    const E = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [6, 5], [6, 1], [6, 3]], u = (m * 1.1) % 13
-    g.strokeStyle = '#eef3ff'; g.lineWidth = 4; g.lineCap = 'round'
-    E.forEach(([a, b], k) => { const f = Math.max(0, Math.min(1, u - k)); if (f > 0) { g.beginPath(); g.moveTo(cx + P[a][0], cy + P[a][1]); g.lineTo(cx + P[a][0] + (P[b][0] - P[a][0]) * f, cy + P[a][1] + (P[b][1] - P[a][1]) * f); g.stroke() } })
-    g.fillStyle = `rgba(255,255,255,${0.16 * Math.max(0, Math.min(1, u - 9))})`; g.beginPath(); [5, 0, 1, 6].forEach((p) => g.lineTo(cx + P[p][0], cy + P[p][1])); g.fill()
-    g.fillStyle = '#ffd36b'; P.forEach((p, k) => { if (u > k) { g.beginPath(); g.arc(cx + p[0], cy + p[1], 5, 0, TAU); g.fill() } })
+    const edges = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[6,5],[6,1],[6,3]]
+    g.save()
+    g.translate(cx,cy)
+    g.scale(1.45,1.45)
+    g.fillStyle = '#496fa1'
+    g.beginPath()
+    for (const i of [5,0,1,6]) g.lineTo(...P[i])
+    g.fill()
+    g.lineWidth = 2.6
+    for (const [a,b] of edges) {
+      g.beginPath()
+      g.moveTo(...P[a])
+      g.lineTo(...P[b])
+      g.strokeStyle = '#edf5ff'
+      g.stroke()
+      g.save()
+      g.setLineDash([26,200])
+      g.lineDashOffset = 26 - ((m*58 + a*36)%226)
+      g.strokeStyle = '#ffb843'
+      g.lineWidth = 5
+      g.stroke()
+      g.restore()
+    }
+    for (const [x,y] of P) {
+      g.fillStyle = '#fcd281'
+      g.beginPath()
+      g.arc(x,y,5,0,TAU)
+      g.fill()
+    }
+    g.restore()
   },
-  (g, w, h, m) => MARBLE(g, w, h, m),
+  (g, w, h, m) => {
+    // A marbled binding surrounds a foil-stamped pair of code brackets.
+    MARBLE(g,w,h,m)
+    g.fillStyle = '#173e42'
+    g.fillRect(32,0,w-64,h)
+    g.strokeStyle = foil(g,'gold',w,h,m)
+    g.lineWidth = 3
+    g.strokeRect(46,16,w-92,h-32)
+    g.save()
+    g.translate(w/2,h*.36)
+    g.lineWidth = 2
+    circ(g,0,0,172)
+    circ(g,0,0,164)
+    for (let j=0;j<36;j++) {
+      g.save()
+      g.rotate(j*TAU/36+m*.13)
+      g.fillStyle = '#e0bb73'
+      g.fillRect(-1,139,2,j%3 ? 7 : 14)
+      g.restore()
+    }
+    g.lineWidth = 14
+    g.lineJoin = 'round'
+    const gap = 50 + 6*S(m*1.2)
+    g.beginPath()
+    for (const sign of [-1,1]) {
+      g.moveTo(sign*gap,-51)
+      g.lineTo(sign*(gap+51),0)
+      g.lineTo(sign*gap,51)
+    }
+    g.moveTo(23,-77)
+    g.lineTo(-23,77)
+    g.stroke()
+    g.restore()
+  },
   (g, w, h, m) => {
     const k = g.createRadialGradient(w / 2, h * 0.36, 20, w / 2, h * 0.36, h * 0.7); k.addColorStop(0, '#7a3470'); k.addColorStop(1, '#2d1029'); g.fillStyle = k; g.fillRect(0, 0, w, h)
     const F = foil(g, 'gold', w, h, m); g.fillStyle = F; g.globalAlpha = 0.2
     for (let j = 0; j < 24; j++) { const a = (j / 24) * TAU + m * 0.07; g.beginPath(); g.moveTo(w / 2, h * 0.36); g.lineTo(w / 2 + 520 * C(a - 0.05), h * 0.36 + 520 * S(a - 0.05)); g.lineTo(w / 2 + 520 * C(a + 0.05), h * 0.36 + 520 * S(a + 0.05)); g.fill() }
     g.globalAlpha = 1; g.strokeStyle = F; g.save(); g.translate(w / 2, h * 0.36); g.scale(1.55, 1.55); g.lineWidth = 2; LAUREL(g, 0, 0); g.restore()
+  },
+  (g, w, h, m) => {
+    g.fillStyle = lin(g, 0, h, '#24695d', '#072523')
+    g.fillRect(0, 0, w, h)
+    const nodes = [[66,335],[132,153],[182,284],[259,410],[332,178],[378,319],[446,231]]
+    const route = [0,2,3,5,6]
+    g.lineWidth = 4
+    for (const [a,b] of [[0,1],[1,2],[1,4],[2,4],[4,5],[4,6],[0,3],[0,2],[2,3],[3,5],[5,6]]) {
+      g.strokeStyle = route.includes(a) && route[route.indexOf(a)+1] === b ? '#fbd27c' : '#82b9a6'
+      g.beginPath(); g.moveTo(...nodes[a]); g.lineTo(...nodes[b]); g.stroke()
+    }
+    nodes.forEach(([x,y], j) => {
+      g.fillStyle = route.includes(j) ? '#ffe0a0' : '#123d36'
+      g.strokeStyle = '#fff1c4'
+      g.beginPath(); g.arc(x,y,15,0,TAU); g.fill(); g.stroke()
+    })
+    const progress = m % 5, i = Math.min(3, Math.floor(progress)), t = Math.min(1, progress - i)
+    const [x,y] = nodes[route[i]], [u,v] = nodes[route[i+1]]
+    g.strokeStyle = '#fff1c4'
+    circ(g, x+(u-x)*t, y+(v-y)*t, 26)
   },
   (g, w, h, m) => {
     g.fillStyle = lin(g, 0, h, '#2b7585', '#0f343c'); g.fillRect(0, 0, w, h)
@@ -132,65 +219,101 @@ const SCENES = [
   },
 ]
 const grain = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 768; const g = c.getContext('2d'); for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; g.fillRect(Math.random() * 512, Math.random() * 768, 1.4, 1.4) } return c })()
-const IT = '"Instrument Serif", Georgia, serif'
-const cover = (L, b, i) => tex(512, 768, (g, w, h) => {
+const cover = (b, i) => tex(512, 768, (g, w, h) => {
   SCENES[i](g, w, h, TM)
-  g.fillStyle = lin(g, h * 0.58, h, 'rgba(0,0,0,0)', 'rgba(0,0,0,.55)'); g.fillRect(0, 0, w, h)
-  g.globalAlpha = 0.7; g.drawImage(grain, 0, 0, w, h); g.globalAlpha = 1
-  const ink = L.f ? foil(g, L.f, w, h, TM) : L.ink
-  g.textAlign = 'left'; g.fillStyle = ink; g.font = `400 70px ${IT}`; g.fillText(b.title, 40, h - 112)
-  g.fillStyle = L.f ? '#efe2c6' : L.ink; g.font = `italic 28px ${IT}`; g.fillText(b.sub, 40, h - 72)
-  g.font = `15px ${MONO}`; g.fillText(`No. ${String(i + 1).padStart(2, '0')}`, 40, 56); g.fillText('SAKTHIVEL V', 40, h - 34)
-}, 1.25)
-const vt = (g, t, x, y, font, fill) => { g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.font = font; g.fillStyle = fill; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, 0, 0); g.restore() }
+  g.fillStyle = lin(g, h * .47, h * .89, 'rgba(6,12,18,0)', 'rgba(6,12,18,.93)')
+  g.fillRect(0, 0, w, h)
+  g.globalAlpha = .5; g.drawImage(grain, 0, 0, w, h); g.globalAlpha = 1
+  g.textAlign = 'left'
+  g.fillStyle = '#fffbee'
+  const lines = b.id === 'competitive' ? b.title.split(' ') : [b.title]
+  g.font = '600 76px ' + SERIF
+  const size = Math.min(76, 76 * (w - 62) / Math.max(...lines.map(line => g.measureText(line).width)))
+  g.font = '600 ' + size + 'px ' + SERIF
+  lines.forEach((line, j) => g.fillText(line, 31, h - 58 - (lines.length - 1 - j) * size * 1.1))
+  g.fillStyle = 'rgba(10,16,21,.78)'
+  g.fillRect(28, 28, 88, 48)
+  g.font = '600 28px ' + MONO
+  g.fillStyle = '#fffbee'
+  g.fillText(String(i+1).padStart(2,'0'), 55, 62)
+}, 1)
+const vt = (g, t, x, y, font, fill) => { g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.font = font; g.fillStyle = fill; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, 0, 0, 515); g.restore() }
 const SPINE = [
-  (g, w, h, L, b) => { ['#4f7a62', '#2f5f4a', '#183a2c'].forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, h * (0.8 + 0.05 * j) + 10 * S(x * 0.1 + j * 2)); g.lineTo(w, h); g.fill() }); g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(w / 2, h * 0.74, w * 0.16, 0, TAU); g.fill(); vt(g, b.title, w / 2, h * 0.06, `400 ${w * 0.72}px ${IT}`, L.ink) },
-  (g, w, h, L, b) => { for (let j = 0; j < 9; j++) { g.strokeStyle = `rgba(255,220,170,${0.5 - j * 0.04})`; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= w; x += 3) g.lineTo(x, h * 0.82 + j * 12 + 4 * S(x * 0.18 + j)); g.stroke() } vt(g, b.title, w / 2, h * 0.06, `italic 400 ${w * 0.68}px ${IT}`, L.ink) },
-  (g, w, h, L, b) => { g.strokeStyle = 'rgba(255,255,255,.1)'; for (let y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() } g.strokeStyle = '#eef3ff'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(w / 2 + w * 0.3 * C(k * 1.0472 - 1.5708), h * 0.88 + w * 0.3 * S(k * 1.0472 - 1.5708)); g.closePath(); g.stroke(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.3}px ${MONO}`, L.ink) },
+  (g, w, h, L, b) => { ['#4f7a62', '#2f5f4a', '#183a2c'].forEach((c, j) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, h * (0.8 + 0.05 * j) + 10 * S(x * 0.1 + j * 2)); g.lineTo(w, h); g.fill() }); g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(w / 2, h * 0.74, w * 0.16, 0, TAU); g.fill(); vt(g, b.title, w / 2, h * 0.06, `600 ${w * 0.68}px ${SERIF}`, L.ink) },
+  (g, w, h, L, b) => { for (let j = 0; j < 9; j++) { g.strokeStyle = `rgba(255,220,170,${0.5 - j * 0.04})`; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= w; x += 3) g.lineTo(x, h * 0.82 + j * 12 + 4 * S(x * 0.18 + j)); g.stroke() } vt(g, b.title, w / 2, h * 0.06, `600 ${w * 0.60}px ${SERIF}`, L.ink) },
+  (g, w, h, L, b) => { g.strokeStyle = 'rgba(255,255,255,.1)'; for (let y = 0; y < h; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke() } g.strokeStyle = '#eef3ff'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo(w / 2 + w * 0.3 * C(k * 1.0472 - 1.5708), h * 0.88 + w * 0.3 * S(k * 1.0472 - 1.5708)); g.closePath(); g.stroke(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `700 ${w * 0.51}px ${MONO}`, L.ink) },
   (g, w, h, L, b) => { MARBLE(g, w, h, 3); g.fillStyle = 'rgba(247,238,214,.96)'; g.fillRect(w * 0.1, h * 0.03, w * 0.8, h * 0.34); g.strokeStyle = '#2a1a05'; g.lineWidth = 1.5; g.strokeRect(w * 0.14, h * 0.04, w * 0.72, h * 0.32); vt(g, b.title, w / 2, h * 0.055, `600 ${w * 0.52}px ${SERIF}`, '#2a1a05') },
-  (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.fillStyle = F; g.globalAlpha = 0.5; for (let j = 0; j < 14; j++) { const a = Math.PI + (j / 13) * Math.PI; g.beginPath(); g.moveTo(w / 2, h * 0.92); g.lineTo(w / 2 + w * 1.2 * C(a - 0.08), h * 0.92 + w * 1.2 * S(a - 0.08)); g.lineTo(w / 2 + w * 1.2 * C(a + 0.08), h * 0.92 + w * 1.2 * S(a + 0.08)); g.fill() } g.globalAlpha = 1; vt(g, b.title, w / 2, h * 0.06, `400 ${w * 0.7}px ${IT}`, F) },
-  (g, w, h, L, b) => { g.fillStyle = 'rgba(243,227,184,.8)'; for (let j = 0; j < 3; j++) { const y = h * 0.62 + j * w * 0.9; g.beginPath(); g.moveTo(w * 0.25, y + w * 0.7); g.lineTo(w * 0.25, y + w * 0.3); g.arc(w / 2, y + w * 0.3, w * 0.25, Math.PI, 0); g.lineTo(w * 0.75, y + w * 0.7); g.fill() } vt(g, b.title, w / 2, h * 0.06, `500 ${w * 0.5}px ${SERIF}`, L.ink) },
-  (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.strokeStyle = g.fillStyle = F; g.lineWidth = 2; circ(g, w / 2, h * 0.88, w * 0.3); circ(g, w / 2, h * 0.88, w * 0.2); star(g, w / 2, h * 0.88, w * 0.14, w * 0.06); vt(g, b.title, w / 2, h * 0.06, `500 ${w * 0.46}px ${SERIF}`, F) },
-  (g, w, h, L, b) => { const F = foil(g, 'copper', w, h, 0.9); g.fillStyle = F; g.beginPath(); g.moveTo(w * 0.15, h * 0.9); g.lineTo(w * 0.85, h * 0.86); g.lineTo(w * 0.35, h * 0.94); g.closePath(); g.fill(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `600 ${w * 0.36}px ${MONO}`, F) },
+  (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.fillStyle = F; g.globalAlpha = 0.5; for (let j = 0; j < 14; j++) { const a = Math.PI + (j / 13) * Math.PI; g.beginPath(); g.moveTo(w / 2, h * 0.92); g.lineTo(w / 2 + w * 1.2 * C(a - 0.08), h * 0.92 + w * 1.2 * S(a - 0.08)); g.lineTo(w / 2 + w * 1.2 * C(a + 0.08), h * 0.92 + w * 1.2 * S(a + 0.08)); g.fill() } g.globalAlpha = 1; vt(g, b.title, w / 2, h * 0.06, `600 ${w * 0.62}px ${SERIF}`, "#fff2c6") },
+  (g, w, h, L, b) => {
+    b.title.split(' ').forEach((word, i) => vt(g, word, w * (.71 - .42*i), h * .06, '600 44px ' + SERIF, L.ink))
+    g.lineWidth = 3
+    g.strokeStyle = L.ink
+    for (const x of [.24,.5,.76]) circ(g, x*w, h*.87, 7)
+  },
+  (g, w, h, L, b) => { g.fillStyle = 'rgba(243,227,184,.8)'; for (let j = 0; j < 3; j++) { const y = h * 0.62 + j * w * 0.9; g.beginPath(); g.moveTo(w * 0.25, y + w * 0.7); g.lineTo(w * 0.25, y + w * 0.3); g.arc(w / 2, y + w * 0.3, w * 0.25, Math.PI, 0); g.lineTo(w * 0.75, y + w * 0.7); g.fill() } vt(g, b.title, w / 2, h * 0.06, `600 ${w * 0.57}px ${SERIF}`, L.ink) },
+  (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.strokeStyle = g.fillStyle = F; g.lineWidth = 2; circ(g, w / 2, h * 0.88, w * 0.3); circ(g, w / 2, h * 0.88, w * 0.2); star(g, w / 2, h * 0.88, w * 0.14, w * 0.06); vt(g, b.title, w / 2, h * 0.06, `650 ${w * 0.46}px ${SERIF}`, "#ffedbb") },
+  (g, w, h, L, b) => { const F = foil(g, 'copper', w, h, 0.9); g.fillStyle = F; g.beginPath(); g.moveTo(w * 0.15, h * 0.9); g.lineTo(w * 0.85, h * 0.86); g.lineTo(w * 0.35, h * 0.94); g.closePath(); g.fill(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `700 ${w * 0.59}px ${MONO}`, "#ffedbb") },
 ]
 const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
   g.fillStyle = L.c; g.fillRect(0, 0, w, h); g.drawImage(grain, 0, 0, w, h)
   SPINE[i](g, w, h, L, b)
   for (const y of [h * 0.035, h * 0.047, h * 0.953, h * 0.965]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, y + 2, w, 1.5) }
-  const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.32, 'rgba(255,255,255,.2)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h)
+  const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.32, 'rgba(255,255,255,.08)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h)
   const v = g.createLinearGradient(0, 0, w, 0); v.addColorStop(0, 'rgba(0,0,0,.38)'); v.addColorStop(0.14, 'rgba(0,0,0,0)'); v.addColorStop(0.86, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, w, h)
 }, 2)
-const tex15 = (w, h, d) => tex(w, h, d, 1.25)
-const titlePage = (b, i) => tex15(512, 768, (g, w, h) => {
-  g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h)
-  for (let k = 0; k < 1800; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4) }
-  g.fillStyle = '#17171a'; g.textAlign = 'center'
-  g.font = `18px ${MONO}`; g.fillText(`No. ${String(i + 1).padStart(2, '0')}`, w / 2, 150); g.fillRect(w / 2 - 40, 175, 80, 2)
-  g.font = `500 56px ${SERIF}`; g.fillText(b.title, w / 2, 300)
-  g.font = `italic 28px ${SERIF}`; g.fillText(b.sub, w / 2, 350); g.fillRect(w / 2 - 40, 400, 80, 2)
-  g.font = `18px ${MONO}`; g.fillText('SAKTHIVEL V', w / 2, h - 90)
-})
-const endpaper = (b) => {
-  const t = tex(256, 256, (g, w, h) => {
-    g.fillStyle = '#d6d2c4'; g.fillRect(0, 0, w, h); g.fillStyle = b.c; g.globalAlpha = 0.2
-    for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x + 16, y + 6); g.lineTo(x + 26, y + 16); g.lineTo(x + 16, y + 26); g.lineTo(x + 6, y + 16); g.fill() }
+const endpaper = book => tex(512, 768, g => {
+  g.fillStyle = book.color
+  g.fillRect(0, 0, 512, 768)
+  g.strokeStyle = '#dbbd84'
+  g.lineWidth = 3
+  g.strokeRect(24, 24, 464, 720)
+  g.fillStyle = '#fff3d9'
+  g.font = '600 52px ' + SERIF
+  g.fillText('Contents', 52, 134)
+  pages[book.id].forEach(([title, sub], i) => {
+    const y = 224 + i * Math.min(106, 398 / (pages[book.id].length - 1))
+    g.font = '600 24px ' + MONO
+    g.fillStyle = '#ffda91'
+    g.fillText('0' + (i + 1), 52, y)
+    g.font = '500 34px ' + SERIF
+    g.fillStyle = '#fff3d9'
+    g.fillText(['arena','certs'].includes(book.id) ? sub : title, 108, y, 350)
+    g.fillRect(52, y + 29, 406, 1)
   })
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 7)
-  return t
+  g.font = '600 24px ' + MONO
+  g.fillText('SAKTHIVEL V', 52, 686)
+}, 1)
+const pageTex = (n, book) => {
+  const index = Math.floor(n / 2)
+  const imagePath = pages[book.id][index][4]?.src
+  let image
+  const logos = []
+  const texture = tex(512, 768, g => printPage(g, book, index, n % 2 === 0, image, logos), 1)
+  if (book.id === 'competitive' && n % 2) {
+    const names = index ? [pages.competitive[index][0]] : platforms
+    names.forEach((name, i) => {
+      const icon = new Image()
+      icon.onload = () => {
+        logos[i] = icon
+        imageRevision++
+        texture.userData.draw(texture.userData.g)
+        texture.needsUpdate = true
+      }
+      icon.src = logoPath(name)
+    })
+  }
+  if (imagePath && n % 2) {
+    const preload = new Image()
+    preload.onload = () => {
+      image = preload
+      imageRevision++
+      texture.userData.draw(texture.userData.g)
+      texture.needsUpdate = true
+    }
+    preload.src = imagePath
+  }
+  return texture
 }
-// inside pages: a running head, an illustration block and lines of text, so a flipped page reads as a real page
-const pageTex = (n, label) => tex15(384, 576, (g, w, h) => {
-  g.fillStyle = '#f4efe2'; g.fillRect(0, 0, w, h)
-  for (let k = 0; k < 1200; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4) }
-  g.fillStyle = '#17171a'; g.globalAlpha = 0.55; g.font = `13px ${MONO}`; g.textAlign = n % 2 ? 'right' : 'left'
-  g.fillText(label.toUpperCase(), n % 2 ? w - 32 : 32, 36)
-  g.globalAlpha = 0.8; g.fillRect(32, 74, w * 0.34, 12)
-  g.globalAlpha = 0.09; g.fillRect(32, 104, w - 64, 138)
-  g.globalAlpha = 0.14; g.fillRect(32, 104, w - 64, 2); g.fillRect(32, 240, w - 64, 2)
-  g.globalAlpha = 0.2
-  for (let i = 0; i < 12; i++) { const wd = i === 11 ? (w - 64) * 0.42 : (w - 64) * (0.82 + 0.18 * r(n * 7.3 + i)); g.fillRect(32, 272 + i * 17, wd, 5) }
-  g.globalAlpha = 0.55; g.textAlign = 'center'; g.font = `13px ${MONO}`; g.fillText(String(n), w / 2, h - 36); g.globalAlpha = 1
-})
 const mat = (map, color) => new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : color, roughness: 0.78, transparent: false })
 const PAGE = 0xf1ede2
 const edge = tex(128, 128, (g, w, h) => {
@@ -200,25 +323,28 @@ const edge = tex(128, 128, (g, w, h) => {
 const edgeMat = () => mat(edge)
 const SL = D - 0.06
 const books = BOOKS.map((b, i) => {
-  const L = LOOK[i], t = TH[i], h = HS[i], N = PAGES[b.id] || 0, g = new THREE.Group(), c = new THREE.Color(L.c)
-  const sp = spine(L, b, i, Math.round(t * 250), 750), cv = cover(L, b, i)
-  cv.generateMipmaps = false; cv.minFilter = THREE.LinearFilter
-  const body = new THREE.Mesh(new RoundedBoxGeometry(t, h, D, 4, Math.min(0.05, t * 0.32)), [mat(N ? pageTex(2 * N + 1, b.title) : titlePage(b, i)), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
+  const L = LOOK[i], t = TH[i], h = HS[i], N = pages[b.id].length - 1, g = new THREE.Group(), c = new THREE.Color(L.c)
+  const sp = spine(L, b, i, Math.round(t * 250), 750), cv = cover(b, i)
+  cv.minFilter = THREE.LinearMipmapNearestFilter
+  sp.minFilter = THREE.LinearMipmapNearestFilter
+  const paper = endpaper(b)
+  const leaves = Array.from({length: 2*N+1}, (_,j) => pageTex(j+1,b))
+  const body = new THREE.Mesh(new RoundedBoxGeometry(t, h, D, 4, Math.min(0.05, t * 0.32)), [mat(leaves[2 * N]), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
   const pivot = new THREE.Group(); pivot.position.set(t / 2 + N * 0.014 + CT / 2, 0, D / 2)
-  const plate = new THREE.Mesh(new RoundedBoxGeometry(CT, h + 0.06, D + 0.04, 3, 0.02), [mat(cv), mat(endpaper(L)), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(CT, h + 0.06, D + 0.04, 3, 0.02), [mat(cv), mat(paper), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
   plate.position.set(0, 0, -(D + 0.04) / 2)
   pivot.add(plate); g.add(body, pivot)
   const sheets = []
   for (let k = 0; k < N; k++) {
     const sq = new THREE.Group(); sq.position.set(0, 0, D / 2)
     const sg = new THREE.BoxGeometry(0.01, h - 0.08, SL, 1, 1, 16); sg.translate(0, 0, -SL / 2); sg.userData.base = sg.attributes.position.array.slice()
-    const sm = new THREE.Mesh(sg, [mat(k ? pageTex(2 * k + 1, b.title) : titlePage(b, i)), mat(pageTex(2 * k + 2, b.title)), mat(null, PAGE), mat(null, PAGE), mat(null, c), mat(null, PAGE)])
+    const sm = new THREE.Mesh(sg, [mat(leaves[2 * k]), mat(leaves[2 * k + 1]), mat(null, PAGE), mat(null, PAGE), mat(null, c), mat(null, PAGE)])
     sm.frustumCulled = false; sq.add(sm); g.add(sq); sheets.push({ sp: sq, a: 0, sm, ra: -9 })
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true })
   const mats = []; g.traverse((o) => o.isMesh && mats.push(...o.material))
   scene.add(g)
-  return { g, pivot, mats, t, h, N, sheets, covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2 }
+  return { g, pivot, mats, t, h, N, sheets, sp, print: [paper,...leaves], covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2 }
 })
 // pages bend while turning: the free edge trails the spine, then catches up
 function bendSheet(sh, A) {
@@ -245,22 +371,20 @@ const prop = (o, draw, w, h, q = 1.75) => {
 }
 const shade = (g, x, y, w) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x, y, w, 6, 0, 0, TAU); g.fill() }
 const lg = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q }
-const WALLH = ['#cfe3d3', '#ecc9c2', '#c9d4ea', '#ecdcae', '#d9c4de', '#bddbe0', '#e0c7b0', '#cfcfd4']
+const WALLH = ['#fff3db', '#ecc9c2', '#c9d4ea', '#ecdcae', '#d9c4de', '#c6ded1', '#bddbe0', '#e0c7b0', '#cfcfd4']
 const WALLC = WALLH.map((c) => new THREE.Color(c))
 const WALL_DARK = '#2c313b', WALLD_C = new THREE.Color('#353b47')
 const wallTex = tex(1024, 1024, (g, w, h) => {
   g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h)
   for (let k = 0; k < 14; k++) { const x = r(k) * w, y = r(k + 30) * h, q = g.createRadialGradient(x, y, 10, x, y, 260); q.addColorStop(0, 'rgba(0,0,0,.05)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }
   for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(${k % 2 ? '0,0,0' : '255,255,255'},${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2) }
-  for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(0,0,0,.035)'; g.fillRect(x, 0, 2, 698); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + 2, 0, 1.5, 698) }
-  g.fillStyle = lg(g, 0, 235, 0, 290, 'rgba(0,0,0,.14)', 'rgba(0,0,0,0)'); g.fillRect(0, 235, w, 55); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 230, w, 5); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(0, 224, w, 4)
   g.fillStyle = lg(g, 0, 704, 0, 790, 'rgba(0,0,0,.3)', 'rgba(0,0,0,0)'); g.fillRect(0, 704, w, 86)
   g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(0, 770, w, 14); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(0, 766, w, 4)
   for (let k = 0; k < 4; k++) { const x = k * 256 + 28; g.fillStyle = 'rgba(0,0,0,.03)'; g.fillRect(x, 804, 200, 190); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 3; g.strokeRect(x, 804, 200, 190); g.strokeStyle = 'rgba(255,255,255,.8)'; g.strokeRect(x + 4, 808, 200, 190) }
 }, 1)
-wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.set(12, 1)
+wallTex.wrapS = THREE.MirroredRepeatWrapping; wallTex.repeat.set(12, 4); wallTex.offset.y = -1.5
 const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: WALLC[0].clone(), transparent: false })
-const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 8), wallMat); wallMesh.position.set(3, 0, -2.4); scene.add(wallMesh)
+const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 32), wallMat); wallMesh.position.set(3, 0, -2.4); scene.add(wallMesh)
 ;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; b.name = 'bracket'; scene.add(b) })
 
 // soft edge darkening on the wall only (room falloff), and the warm pool of light from the lamp
@@ -272,20 +396,40 @@ glowTex.generateMipmaps = false; glowTex.minFilter = THREE.LinearFilter
 const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.5), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
 glow.position.z = -2.15; glow.visible = false; scene.add(glow)
 
-const frameDraw = (t1, t2, t3) => (g, w, h) => {
-  const cx = (w - 6) / 2; g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(7, 11, w - 6, h - 6)
-  g.fillStyle = lg(g, 0, 0, w, h, '#e0bd66', '#8f6a2a', '#edd085'); g.fillRect(0, 0, w - 6, h - 8); g.fillStyle = '#6e4f1c'; g.fillRect(10, 10, w - 26, h - 28)
-  g.fillStyle = '#f7f2e4'; g.fillRect(15, 15, w - 36, h - 38); g.strokeStyle = '#b08a3e'; g.lineWidth = 2; g.strokeRect(24, 24, w - 54, h - 56); g.lineWidth = 0.8; g.strokeRect(28, 28, w - 62, h - 64)
-  g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `${w * 0.034}px ${MONO}`; g.fillText('CERTIFICATE OF ACHIEVEMENT', cx, h * 0.24)
-  g.font = `italic ${w * 0.1}px ${IT}`; g.fillText('Sakthivel V', cx, h * 0.4); g.font = `${w * 0.03}px ${MONO}`; g.fillText('has successfully completed', cx, h * 0.5)
-  g.font = `600 ${w * 0.06}px ${SERIF}`; g.fillText(t1, cx, h * 0.6); g.font = `${w * 0.032}px ${MONO}`; g.fillText(t2 + ' · ' + t3, cx, h * 0.68)
-  g.strokeStyle = '#17171a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(w * 0.2, h * 0.84); g.bezierCurveTo(w * 0.28, h * 0.74, w * 0.3, h * 0.9, w * 0.4, h * 0.8); g.stroke()
-  g.fillStyle = '#a3282c'; g.beginPath(); g.moveTo(w * 0.64, h * 0.8); g.lineTo(w * 0.6, h * 0.93); g.lineTo(w * 0.65, h * 0.9); g.lineTo(w * 0.68, h * 0.93); g.lineTo(w * 0.7, h * 0.8); g.fill(); g.fillStyle = lg(g, w * 0.6, h * 0.7, w * 0.72, h * 0.85, '#f0d68c', '#a9822f'); g.beginPath(); g.arc(w * 0.67, h * 0.77, w * 0.055, 0, TAU); g.fill()
+const frameDraw = (page) => {
+  const photo = new Image()
+  photo.onload = () => {
+    const frame = page === 0 ? javaFrame : nvidiaFrame
+    frame.dirty = true
+    imageRevision++
+  }
+  photo.src = certificates[page][3]
+  return (g, w, h) => {
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(7, 11, w - 6, h - 6)
+    g.fillStyle = lg(g, 0, 0, w, h, '#e0bd66', '#8f6a2a', '#edd085'); g.fillRect(0, 0, w - 6, h - 8); g.fillStyle = '#6e4f1c'; g.fillRect(10, 10, w - 26, h - 28)
+    g.fillStyle = '#fffcf4'; g.fillRect(15,15,w-36,h-38)
+    if (photo.naturalWidth) {
+      const scale = Math.min((w-42)/photo.naturalWidth, (h-44)/photo.naturalHeight)
+      const width = photo.naturalWidth * scale, height = photo.naturalHeight * scale
+      g.drawImage(photo, (w-6-width)/2, (h-8-height)/2, width, height)
+    }
+  }
 }
 const B0 = -1.5
 
+// The pick plane also provides an illustrated fallback for the brass player.
+const musicProp = prop({side:0, y:B0+.65, z:-.5, tip:'Gramophone', go:() => $('#gramophone').click()}, (g,w,h) => {
+  g.fillStyle='#593624'
+  g.fillRect(8,h*.67,w-16,h*.3)
+  g.fillStyle='#e5b867'
+  g.beginPath(); g.ellipse(w*.5,h*.32,w*.32,h*.27,0,0,TAU); g.fill()
+  g.fillStyle='#532a11'
+  g.beginPath(); g.arc(w*.5,h*.32,22,0,TAU); g.fill()
+  g.font='600 26px '+SERIF; g.fillStyle='#f8e5be'
+  g.fillText('Music',w*.32,h*.86)
+},1.36,1.38)
 // plant
-prop({ side: 0, ax: -3.55, y: B0 + 0.74, z: -0.5, iv: 90, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
+const plantProp = prop({ side: 0, y: B0 + 0.74, z: -0.5, iv: 90, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
   shade(g, w / 2, h - 8, w * 0.34)
   for (let k = 0; k < 11; k++) {
     const L = h * (0.34 + 0.12 * r(k + 2)), wd = w * 0.09
@@ -300,7 +444,7 @@ prop({ side: 0, ax: -3.55, y: B0 + 0.74, z: -0.5, iv: 90, go: () => setFocus(0),
   g.fillStyle = 'rgba(255,235,210,.35)'; g.fillRect(w * 0.285, h * 0.655, w * 0.43, 3); g.fillStyle = 'rgba(0,0,0,.2)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(w * (0.34 + k * 0.065), h * 0.628, 2.2, 0, TAU); g.fill() }
 }, 1, 1.45)
 // trophy
-prop({ side: 0, ax: -2.15, y: B0 + 0.48, z: -0.5, iv: 90, go: () => { setFocus(4); openBook() }, tip: '1st place, RRR Contest: open Arena' }, (g, w, h) => {
+const trophyProp = prop({ side: 0, y: B0 + 0.48, z: -0.5, iv: 90, go: () => { setFocus(4); openBook() }, tip: '1st place, RRR Contest: open Arena' }, (g, w, h) => {
   shade(g, w / 2, h - 7, w * 0.38); const F = foil(g, 'gold', w, h, TM * 0.5); g.fillStyle = g.strokeStyle = F; g.lineWidth = w * 0.05
   g.beginPath(); g.moveTo(w * 0.24, h * 0.1); g.lineTo(w * 0.76, h * 0.1); g.bezierCurveTo(w * 0.76, h * 0.42, w * 0.6, h * 0.5, w * 0.56, h * 0.52); g.lineTo(w * 0.44, h * 0.52); g.bezierCurveTo(w * 0.4, h * 0.5, w * 0.24, h * 0.42, w * 0.24, h * 0.1); g.fill()
   g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(w * 0.36, h * 0.25, w * 0.03, h * 0.11, 0.12, 0, TAU); g.fill()
@@ -313,7 +457,7 @@ prop({ side: 0, ax: -2.15, y: B0 + 0.48, z: -0.5, iv: 90, go: () => { setFocus(4
   g.fillStyle = 'rgba(255,255,255,.85)'; star(g, w * 0.7, h * 0.16, 5 + 3 * S(TM * 2.4), 1.4, 4)
 }, 0.62, 0.92)
 // mug
-prop({ side: 1, ax: 1.35, y: B0 + 0.38, z: -0.5, iv: 80, go: () => setFocus(7), tip: 'Chai? Say hello' }, (g, w, h) => {
+const cupProp = prop({ side: 1, y: B0 + 0.38, z: -0.5, iv: 80, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Chai? Say hello' }, (g, w, h) => {
   shade(g, w * 0.45, h - 6, w * 0.4); g.fillStyle = lg(g, 0, h - 20, 0, h - 6, '#e4dccb', '#b9b09b'); g.beginPath(); g.ellipse(w * 0.45, h - 12, w * 0.42, 7, 0, 0, TAU); g.fill()
   g.strokeStyle = '#e9e1cf'; g.lineWidth = w * 0.08; g.beginPath(); g.arc(w * 0.78, h * 0.62, w * 0.14, -Math.PI / 2, Math.PI / 2); g.stroke()
   g.fillStyle = lg(g, w * 0.14, 0, w * 0.76, 0, '#cbc2ae', '#f8f1e2', '#c3baa6'); g.beginPath(); g.roundRect(w * 0.14, h * 0.38, w * 0.62, h * 0.5, 12); g.fill()
@@ -324,7 +468,7 @@ prop({ side: 1, ax: 1.35, y: B0 + 0.38, z: -0.5, iv: 80, go: () => setFocus(7), 
   g.lineWidth = 3; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(110,100,90,${0.5 - k * 0.08})`; g.beginPath(); for (let y = h * 0.34; y > h * 0.02; y -= 5) g.lineTo(w * (0.3 + k * 0.15) + 7 * S(y * 0.09 + TM * 2.2 + k * 1.7), y); g.stroke() }
 }, 0.6, 0.72)
 // banker's lamp: brass base and column, emerald glass shade, warm light when on
-const LAMP = prop({ side: 1, ax: 2.85, y: B0 + 0.67, z: -0.5, iv: 0, go: () => setLamp(!lampOn), tip: 'Toggle the lamp' }, (g, w, h) => {
+const LAMP = prop({ side: 1, y: B0 + 0.67, z: -0.5, iv: 0, go: () => setLamp(!lampOn), tip: 'Toggle the lamp' }, (g, w, h) => {
   const cx = w / 2, on = lampOn, fl = on ? 0.95 + 0.05 * S(TM * 7.3) * S(TM * 2.9) : 0
   shade(g, cx, h - 6, w * 0.3)
   const sx0 = w * 0.07, sx1 = w * 0.93, sy0 = h * 0.12, sy1 = h * 0.37
@@ -357,7 +501,7 @@ const LAMP = prop({ side: 1, ax: 2.85, y: B0 + 0.67, z: -0.5, iv: 0, go: () => s
 }, 1.1, 1.34)
 const setLamp = (v) => { lampOn = v; LAMP.dirty = true; LAMP.iv = v ? 140 : 0 }
 // clock, ticking like a real quartz movement
-prop({ side: 1, ax: 4.0, y: 1.0, z: -2.2, iv: 200, clock: true, go: () => setFocus(7), tip: 'Coimbatore time (IST)' }, (g, w) => {
+const clockProp = prop({ side: 1, y: 1.12, z: -2.2, iv: 200, clock: true, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Coimbatore time (IST)' }, (g, w) => {
   const c = w / 2, R = w * 0.46; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c + 5, c + 8, R + 4, 0, TAU); g.fill()
   g.fillStyle = lg(g, 0, 0, w, w, '#e2c27a', '#7e5f2e', '#d8b866'); g.beginPath(); g.arc(c, c, R + 4, 0, TAU); g.fill(); g.fillStyle = '#f6f1e3'; g.beginPath(); g.arc(c, c, R - 8, 0, TAU); g.fill()
   g.strokeStyle = '#17171a'; g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `600 ${w * 0.075}px ${SERIF}`
@@ -370,11 +514,11 @@ prop({ side: 1, ax: 4.0, y: 1.0, z: -2.2, iv: 200, clock: true, go: () => setFoc
   g.fillStyle = '#c0392b'; g.beginPath(); g.arc(c, c, 7, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, R - 12, -2.6, -1.6); g.stroke()
 }, 1.1, 1.1)
 // certificates
-prop({ side: 0, ax: -3.6, y: 0.78, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Programming in Java', 'NPTEL Gold Elite · 90%', '2025'), 1.25, 0.92, 2.5)
-prop({ side: 0, ax: -2.2, y: 0.92, z: -2.2, go: () => setFocus(6), tip: 'Certifications' }, frameDraw('Deep Learning', 'NVIDIA', '2026'), 0.78, 1.02, 2.5)
+const javaFrame = prop({ side: 0, y: 0.88, z: -2.2, go: () => { setFocus(BOOKS.findIndex(book => book.id === 'certs')); openBook() }, tip: 'Certifications' }, frameDraw(0), 1.25, .96, 3)
+const nvidiaFrame = prop({ side: 0, y: 0.88, z: -2.2, go: () => { setFocus(BOOKS.findIndex(book => book.id === 'certs')); openBook(); turn(1) }, tip: 'Certifications' }, frameDraw(1), 1.02, .91, 3)
 // the wall switch: lights off = dark mode
 const SW = { t: 0 }
-const SWP = prop({ side: 1, ax: 5.0, y: 0.05, z: -2.3, go: () => setDark(!dark), label: 'Room lights switch (toggles dark mode)', tip: 'Turn the lights off' }, (g, w, h) => {
+const SWP = prop({ side: 1, y: 0.67, z: -2.3, go: () => setDark(!dark), label: 'Room lights switch (toggles dark mode)', tip: 'Turn the lights off' }, (g, w, h) => {
   const p = SW.t, cx = w / 2, x = 12, y = 10, W = w - 24, H = h - 26
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.roundRect(x + 4, y + 8, W, H, 20); g.fill()
   g.fillStyle = lg(g, x, y, x + W, y + H, '#fffdf4', '#e6e0cf'); g.beginPath(); g.roundRect(x, y, W, H, 20); g.fill()
@@ -401,58 +545,103 @@ const SWP = prop({ side: 1, ax: 5.0, y: 0.05, z: -2.3, go: () => setDark(!dark),
 }, 0.52, 0.8, 2)
 
 const pn = document.createElement('nav'); pn.className = 'sr-only'; pn.setAttribute('aria-label', 'Shelf objects')
-PR.forEach((o) => { const b = document.createElement('button'); b.textContent = o.label || o.tip; b.onclick = () => o.go(); pn.append(b) }); document.body.append(pn)
+PR.forEach(o => {
+  const action = o.go
+  const cue = o.clock ? 'clock' : /Chai/.test(o.tip) ? 'cup' : /Contest|Certifications/.test(o.tip) ? 'award' : /About/.test(o.tip) ? 'plant' : 'click'
+  o.go = () => { play(cue); action() }
+})
+PR.filter(o => o !== musicProp).forEach((o) => { const b = document.createElement('button'); b.textContent = o.label || (o.tip === 'Certifications' ? 'Certificate frame ' + (o === javaFrame ? 'Java' : 'Deep Learning') : o.tip); b.onclick = () => o.go(); pn.append(b) }); document.body.append(pn)
 
 /* ---------- 2D overlay pieces ---------- */
-const bgc = $('#bgc'), bgx = bgc.getContext('2d')
-let lastBg = 0
-const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0c2a31', '#3a2010', '#131316']
+const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0a2723', '#0c2a31', '#3a2010', '#131316']
 const applyTint = () => { document.body.style.setProperty('--tint', TINT[focus]); document.body.style.setProperty('--wallc', dark ? WALL_DARK : WALLH[focus]) }
-const MQ = $('#mq'), TABS = $('#tabs')
-const LAB = ['(Intro)', '(Intern)', '(4 builds)', '(Stack)', '(1814)', '(8.26)', '(4)', '(Open)']
-MQ.innerHTML = BOOKS.map((b, i) => `<span data-l="${LAB[i]}">${b.title}</span>`).join('')
+const TABS = $('#tabs')
 TABS.innerHTML = BOOKS.map((b, i) => `<button data-i="${i}">${b.title}</button>`).join('')
 TABS.onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) setFocus(+i) }
 function fit() {
-  ;[...MQ.children].forEach((e, i) => { e.classList.toggle('on', i === focus); e.classList.toggle('past', i < focus) })
   ;[...TABS.children].forEach((e, i) => { e.classList.toggle('on', i === focus); e.setAttribute('aria-current', i === focus ? 'true' : 'false') })
   TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' })
-  mqC = [...MQ.children].map((e) => e.offsetWidth)
+  const selected = BOOKS[focus]
+  $('#ob').textContent = selected.id === 'competitive' ? 'Open book' : 'Open ' + selected.title
+  $('#ob').setAttribute('aria-label', selected.id === 'competitive' ? 'Open book, ' + selected.title : $('#ob').textContent)
 }
-const setFocus = (i) => { focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; lastCov = performance.now() + 700; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
+const setFocus = (i) => { if (i !== focus) play('slide'); focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; lastCov = performance.now() + 700; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
 function updateFlip() {
+  refreshPrint()
   const n = books[focus].N
   document.body.classList.toggle('pages', open && n > 0)
-  $('#fl').textContent = `Page ${pg + 1} of ${n + 1}`
+  $('#fp').disabled = pg === 0
+  $('#fn').disabled = pg === n
+  $('#fl').textContent = `${BOOKS[focus].id === 'projects' ? 'Project' : 'Page'} ${pg + 1} of ${n + 1}`
 }
-const turn = (d) => { pg = Math.max(0, Math.min(books[focus].N, pg + d)); updateFlip() }
+const reader = $('#read')
+$('#fl').onclick = () => enlarge(reader, BOOKS[focus], pg)
+reader.onclick = e => {
+  if (e.target.hasAttribute('data-close')) reader.close()
+  if (e.target.dataset.step) turn(Number(e.target.dataset.step))
+}
+function turn(d) {
+  const next = clamp(pg + d, 0, books[focus].N)
+  if (pg === next) return
+  pg = next
+  play('page')
+  updateFlip()
+  const id = BOOKS[focus].id
+  if (id === 'projects') showProject()
+  else if (id === 'arena') {
+    const panel = $('#panel')
+    const result = panel.querySelectorAll('.result')[pg - 1]
+    panel.scrollTop = result ? panel.scrollTop + result.getBoundingClientRect().top - panel.getBoundingClientRect().top - 16 : 0
+  } else {
+    const summary = $('#summary')
+    const [title, sub, detail, note, media] = pages[BOOKS[focus].id][pg]
+    summary.hidden = pg === 0
+    summary.innerHTML = `<strong>${title}</strong><p>${sub}</p><p>${detail}</p><p>${note}</p>${media && id === 'certs' ? certificateLink(media.src, sub) : ''}`
+    if (matchMedia('(max-width:850px), (orientation:portrait), (max-height:540px)').matches) $('#panel').scrollTop = 0
+  }
+  if (reader.open) enlarge(reader, BOOKS[focus], pg)
+}
 const step = (d) => setFocus(focus + d)
 
 function renderPanel() {
   const b = BOOKS[focus], P = $('#panel')
-  P.innerHTML = `<div class="run"><span>${b.sub}</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2 class="head">${b.title}</h2><div id="pg">${html[b.id]()}</div>`
-  P.scrollTop = 0; pj = 0
-  if (b.id === 'projects') {
-    const a = [...P.querySelectorAll('article')], pgr = document.createElement('div')
-    pgr.className = 'pager'; pgr.innerHTML = '<button>‹ Previous</button><span></span><button>Next ›</button>'
-    const show = () => { a.forEach((x, j) => (x.hidden = j !== pj)); pgr.children[1].textContent = `Project ${pj + 1} of ${a.length}` }
-    pgr.children[0].onclick = () => { pj = (pj + a.length - 1) % a.length; show() }
-    pgr.children[2].onclick = () => { pj = (pj + 1) % a.length; show() }
-    $('#pg').append(pgr); show()
-  }
+  P.innerHTML = `<div class="run"><span>Book</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2 class="head">${b.title}</h2>${['projects', 'arena'].includes(b.id) ? "" : '<section id="summary" hidden></section>'}<div id="pg">${html[b.id]()}</div>`
+  P.scrollTop = 0
+  if (b.id === 'projects') showProject()
 }
+function showProject() {
+  const panel = $('#panel')
+  panel.querySelectorAll('article').forEach((article, i) => { article.hidden = i !== pg })
+  panel.scrollTop = 0
+}
+$('#panel').addEventListener('click', e => {
+  const button = e.target.closest('[data-p]')
+  if (!button) return
+  turn(Number(button.dataset.p) - pg)
+  $('#panel article:not([hidden]) [aria-current="true"]').focus({ preventScroll: true })
+})
+$('#prev').onclick = () => setFocus((focus + BOOKS.length - 1) % BOOKS.length)
+$('#next').onclick = () => setFocus((focus + 1) % BOOKS.length)
 function openBook() {
-  if (open) return
+  if (open || quick) return
+  $('#panel').inert = false
+  play('open')
   tip.style.opacity = 0; renderPanel(); open = true; document.body.classList.add('open'); $('#back').hidden = false; pg = 0; updateFlip()
   
 }
 function closeBook() {
+  const restoreFocus = open && !quick
+  $('#panel').inert = true
+  if (open) play('close')
   open = false; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; document.body.classList.remove('open'); $('#back').hidden = true; $('#panel').classList.remove('show'); pg = 0; updateFlip()
+  if (restoreFocus) $('#ob').focus({ preventScroll:true })
 }
 function toggleQuick() {
+  play('page')
   quick = !quick
-  if (quick) { closeBook(); $('#quick').innerHTML = BOOKS.map((b) => `<section><h2>${b.title}</h2>${html[b.id]()}</section>`).join('') }
+  if (quick) { playerLayout = 'toolbar'; placePlayer(null); closeBook(); $('#quick').innerHTML = quickView() }
   $('#quick').hidden = !quick
+  if (quick) $('#quick').scrollTop = 0
   document.body.classList.toggle('qv', quick)
   $('#qv').textContent = quick ? 'Back to shelf' : 'Quick view'
 }
@@ -496,7 +685,7 @@ const propAt = (e) => {
   const vis = PR.filter((o) => o.m.visible), h = ray.intersectObjects(vis.map((o) => o.m))[0]
   return h ? PR.indexOf(vis.find((o) => o.m === h.object)) : -1
 }
-const tipShow = (pi, e) => { if (pi < 0) { tip.style.opacity = 0; return } tip.textContent = PR[pi].tip; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px'; tip.style.opacity = 1 }
+const tipShow = (pi, e) => { if (pi < 0) { tip.style.opacity = 0; return } tip.textContent = PR[pi].tip; tip.style.left = Math.max(8, Math.min(e.clientX / uiScale + 14, innerWidth / uiScale - tip.offsetWidth - 8)) + 'px'; tip.style.top = e.clientY / uiScale + 14 + 'px'; tip.style.opacity = 1 }
 const cv = renderer.domElement
 cv.style.touchAction = 'none'
 let down = null, acc = 0, lastW = 0, pm = null
@@ -518,15 +707,22 @@ addEventListener('pointerup', (e) => {
   down = null
 })
 addEventListener('wheel', (e) => {
-  if (open || quick) return
+  if (open || quick || document.body.classList.contains('reader') || e.target.closest?.('#record-controls')) return
   acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
   const now = Date.now()
   if (Math.abs(acc) > 50 && now - lastW > 140) { step(acc > 0 ? 1 : -1); acc = 0; lastW = now }
 }, { passive: true })
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (document.body.classList.contains('reader') || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key
+  if (reader.open) {
+    if (k === 'ArrowRight') turn(1)
+    if (k === 'ArrowLeft') turn(-1)
+    return
+  }
   if (k === 'Escape') return open ? closeBook() : quick && toggleQuick()
+  if (window.singleKeyShortcuts === false && k.length === 1) return
+  if (e.repeat && ['q','d'].includes(k.toLowerCase())) return
   if (k.toLowerCase() === 'q') return toggleQuick()
   if (k.toLowerCase() === 'd') return setDark(!dark)
   if (quick) return
@@ -537,14 +733,47 @@ addEventListener('keydown', (e) => {
   else if (+k >= 1 && +k <= BOOKS.length) setFocus(+k - 1)
 })
 
-function applyPR() { renderer.setPixelRatio(prNow); renderer.setSize(innerWidth, innerHeight) }
+function sizeBuffer() {
+  const w = innerWidth, h = innerHeight
+  const pixels = Math.min(7680 * 4320, maxBuffer * maxBuffer)
+  const ratio = Math.min(Math.max(devicePixelRatio, 2), 3, Math.sqrt(pixels / (w*h)),
+    Math.min(maxBuffer,maxViewport[0],7680)/w, Math.min(maxBuffer,maxViewport[1],7680)/h)
+  renderer.setDrawingBufferSize(w, h, ratio)
+  uiScale = Math.max(1, Math.min(w/1760, h/990))
+  document.documentElement.style.setProperty('--ui-scale', uiScale)
+}
+
+function refreshPrint() {
+  const height = renderer.domElement.height * 3.12 / vh
+  const scale = clamp(Math.ceil(height / 768), 1, 4)
+  books.forEach((book,i) => {
+    book.sp.userData.resize(Math.max(2, scale))
+    book.covT.userData.resize(i === focus ? Math.max(1.5, scale) : 1)
+    book.print.forEach((texture,j) => {
+      const visible = open && i === focus && (j === 2*pg || j === 2*pg+1)
+      texture.userData.resize(visible ? scale : 1)
+    })
+  })
+}
+let shelfOffset = 24
 function size() {
-  applyPR()
+  previousFrame = ''
+  sizeBuffer()
   aspect = innerWidth / innerHeight
   cam.aspect = aspect; cam.updateProjectionMatrix()
-  const Hh = innerHeight; vh = Math.max(((3 * Hh) / Math.max(Hh - 340, 220)) * 1.04, 5.4 / aspect)
+  const Hh = innerHeight / uiScale
+  // Keep the book cover between the fixed header and the controls in landscape.
+  const compact = Hh <= 540
+  shelfOffset = compact ? -32 : 24
+  const reserved = compact ? 204 : Math.max(396, Hh * .4 + 100)
+  const minWidth = innerWidth >= 1100 && aspect > 1.4 ? 11.45 : 6.1
+  vh = Math.max(3.12 * Hh / Math.max(Hh - reserved, 64), minWidth / aspect)
+  document.documentElement.style.setProperty('--shelf-bottom', Hh / 2 + shelfOffset + 1.64 * Hh / vh + 'px')
+  const shelfTop = Hh / 2 + shelfOffset - 1.6 * Hh / vh
+  document.documentElement.style.setProperty('--shelf-top', shelfTop + 'px')
   dist = vh / (2 * Math.tan((cam.fov * Math.PI) / 360))
   fit()
+  refreshPrint()
 }
 addEventListener('resize', size)
 
@@ -552,29 +781,71 @@ addEventListener('resize', size)
 const cs = { i: 0, x: 0, y: 0, z: 0 }
 const _e = new THREE.Vector3()
 const edgeX = (ndc, z) => { _e.set(ndc, 0, 0.5).unproject(cam).sub(cam.position).normalize(); return cam.position.x + _e.x * ((z - cam.position.z) / _e.z) }
-const LMAX = 4.4, RMAX = 5.5
-let last = performance.now(), lastCov = 0, sig0 = -1, mqX = -1, ema = 16, slow = 0, frames = 0
-let sL = 1, sR = 1, edgeL = -9, edgeR = 12, vigA = 0, glowA = 0, wallSh = 0.16
+// Place each row from the book edge outwards with equal clear gaps.
+function arrange(row, available) {
+  const room = Math.min(available, 6.5)
+  let used = 0, count = 0
+  for (const [prop, width] of row) {
+    prop.placed = used + width + (count + 2) * .24 <= room
+    if (prop.placed) { used += width; count++ }
+  }
+  const gap = (room - used) / (count + 1)
+  let offset = gap
+  for (const [prop, width] of row) {
+    if (!prop.placed) continue
+    prop.offset = offset + width / 2
+    offset += width + gap
+  }
+}
+const leftShelf = [[musicProp,1.34],[trophyProp,.86],[plantProp,1.28]]
+const rightShelf = [[cupProp,1.03],[LAMP,1.14]]
+const leftWall = [[javaFrame,1.25],[nvidiaFrame,1.02]]
+const rightWall = [[clockProp,1.14],[SWP,.52]]
+function arrangeProps() {
+  const space = z => Math.min(-edgeX(-1,z), edgeX(1,z) - SHELF_W)
+  musicProp.placed = false
+  arrange(innerWidth >= 568 && innerHeight >= 300 ? leftShelf : leftShelf.slice(1), space(-.1))
+  arrange(rightShelf, space(-.1))
+  // The back wall is further from the camera. Reserve the projected book width.
+  const inset = SHELF_C * 2.2 / cam.position.z
+  const room = space(-2.2) - inset
+  arrange(leftWall, room)
+  arrange(rightWall, room)
+  for (const [prop] of [...leftWall, ...rightWall]) {
+    if (prop.placed) prop.offset += inset
+  }
+}
+// Match the native button to the wooden base and bell in screen coordinates.
+let playerLayout = ''
+function positionPlayer() {
+  const onShelf = !open && !quick && openT < .02 && musicProp.m.visible
+  const key = onShelf ? [innerWidth, innerHeight, musicProp.offset, cs.x.toFixed(3)].join('/') : 'toolbar'
+  if (key === playerLayout) return
+  playerLayout = key
+  if (!onShelf) return placePlayer(null)
+  const base = new THREE.Vector3(musicProp.m.position.x, ledge.position.y + .07, -.16).project(cam)
+  const unit = innerHeight / uiScale / vh * dist / (dist + .16)
+  placePlayer({
+    x: (1 + base.x) * innerWidth / uiScale / 2,
+    y: (1 - base.y) * innerHeight / uiScale / 2,
+    unit
+  })
+}
+let previousFrame = '', imageRevision = 0
+let last = performance.now(), lastCov = 0, sig0 = -1, frames = 0
+let edgeL = -9, edgeR = 12, vigA = 0, glowA = 0, wallSh = 0.16
 
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.05)
+  if (document.body.classList.contains('reader')) return
+  if (quick && !openT) { previousFrame = ''; requestAnimationFrame(frame); return }
+  const dt = Math.min((now - last) / 1000, 0.15)
   const k = reduce ? 1 : 1 - Math.exp(-dt * 6.5)
   last = now
   TM = now / 1000
 
-  // if the machine struggles, quietly lower the render resolution
-  ema += (dt * 1000 - ema) * 0.06
-  if (++frames > 90 && ema > 27 && prNow > 1) { if (++slow > 45) { prNow = Math.max(1, prNow - 0.25); applyPR(); slow = 0; ema = 16 } } else slow = 0
+  frames++
+  if (!reduce && !quick && openT < 0.02 && now - lastCov > (renderer.domElement.height > 2160 ? 330 : 125)) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
 
-  if (!reduce && !quick && openT < 0.02 && now - lastCov > 100) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
-  if (false) {
-    lastBg = now
-    const rc = bgc.getBoundingClientRect(), W = Math.max(2, Math.round(rc.width * 0.55)), V = Math.max(2, Math.round(rc.height * 0.55))
-    if (bgc.width !== W || bgc.height !== V) { bgc.width = W; bgc.height = V }
-    SCENES[focus](bgx, W, V, reduce ? 0 : now / 1000)
-    bgx.fillStyle = 'rgba(0,0,0,.4)'; bgx.fillRect(0, 0, W, V)
-    const vg = bgx.createRadialGradient(W / 2, V / 2, V * 0.3, W / 2, V / 2, V * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.5)'); bgx.fillStyle = vg; bgx.fillRect(0, 0, W, V)
-  }
 
   spin.p = reduce ? +open : clamp((spin.p || 0) + (open ? dt / 0.8 : -dt / 0.55), 0, 1); openT = spin.p * spin.p * (3 - 2 * spin.p)
   spin.x += (spin.tx - spin.x) * k * 0.5; spin.y += (spin.ty - spin.y) * k * 0.5; spin.w = (spin.w || 0) + (clamp((spin.y - (spin.py ?? spin.y)) * 40, -1.5, 1.5) - (spin.w || 0)) * 0.25; spin.py = spin.y
@@ -609,25 +880,16 @@ function frame(now) {
   })
 
   // camera: fixed on the shelf, so the wall and shelf stay perfectly still while books move
-  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight, zf = 1 + (wide ? 0.3 : 0.5) * openT
+  const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight / uiScale, zf = 1 + (wide ? Math.max(0.28, 12 / (vh * aspect) - 1) : 0.5) * openT
   const free = x <= visW * 0.94 ? SHELF_C : Math.max(visW / 2, Math.min(x - visW / 2, fx))
-  const pw = innerWidth * 0.68
+  const pw = innerWidth * 0.59
   const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
-  const cx = free + (spreadX - free) * openT
-  const cy = ((40 + openT * 25) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 40)) / H0) * vh * zf)
+  const cy = ((shelfOffset + openT * (65 - shelfOffset)) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 40)) / H0) * vh * zf)
   if (!cs.i) { cs.i = 1; cs.a = free; cs.b = spreadX }
-  cs.a += (free - cs.a) * k * 0.55; cs.b += (spreadX - cs.b) * k * 0.55; cs.x = cs.a + (cs.b - cs.a) * openT; cs.y = cy; cs.z = dist * zf
+  const pan = reduce ? 1 : k * .55
+  cs.a += (free - cs.a) * pan; cs.b += (spreadX - cs.b) * pan; cs.x = cs.a + (cs.b - cs.a) * openT; cs.y = cy; cs.z = dist * zf
   cam.position.set(cs.x, cs.y, cs.z); cam.lookAt(cs.x, cs.y, 0); cam.updateMatrixWorld()
   sig += cs.x * 3 + cs.y * 2 + cs.z
-
-  if (mqC[focus] && !open) {
-    const o = books[focus], p = o.g.position, z = p.z + (o.t + CT) / 2
-    const px = (v) => (v * 0.5 + 0.5) * innerWidth
-    const l = px(pv.set(p.x - D / 2, p.y, z).project(cam).x), r2 = px(pv.set(p.x + D / 2, p.y, z).project(cam).x)
-    const top = (0.5 - pv.set(p.x, p.y + o.h / 2, z).project(cam).y * 0.5) * innerHeight
-    MQ.style.transform = `translateX(${(l + r2) / 2}px) scale(${Math.min(1, ((r2 - l) * 0.96) / mqC[focus])})`
-    MQ.parentElement.style.top = `${Math.max(82, top - 108)}px`
-  }
 
   const pe = $('#panel'), v = clamp((openT - 0.45) / 0.55, 0, 1), chg = v !== pe._v; pe._v = v
   if (chg) pe.style.visibility = v > 0 ? 'visible' : 'hidden'
@@ -636,10 +898,9 @@ function frame(now) {
   pe.style.pointerEvents = open && v > 0.6 ? 'auto' : 'none'
   if (open && v > 0 && !pe.classList.contains('show')) pe.classList.add('show')
   if (chg) $('#flip').style.opacity = v
-  MQ.parentElement.style.opacity = quick ? 0 : Math.max(0, 1 - openT * 3)
 
   // wall colour, room falloff and lamp light
-  wallMat.color.lerp(dark ? WALLD_C : WALLC[focus], k * 0.5)
+  wallMat.color.lerp(dark ? WALLD_C : WALLC[focus], reduce ? 1 : k * .5)
   const wTr = openT > 0.003; if (wallMat.transparent !== wTr) wallMat.transparent = wTr
   wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
   wallSh += ((dark ? 0.34 : 0.16) * (1 - 0.6 * openT) - wallSh) * k * 0.5
@@ -647,12 +908,12 @@ function frame(now) {
   const so = Math.max(0, 1 - openT * 2.5); scene.children.forEach((c) => { if (c === ledge || c.name === 'bracket') { c.material.transparent = true; c.material.opacity = so; c.visible = so > 0.01 } })
   if (openT < 0.02) {
     edgeL = edgeX(-1, -1.5); edgeR = edgeX(1, -1.5)
-    sL = clamp((-edgeL - 0.2) / LMAX, 0.72, 1); sR = clamp((edgeR - SHELF_W - 0.2) / RMAX, 0.72, 1)
+    arrangeProps()
   }
   vigA += ((dark ? 1 : 0) - vigA) * k * 0.4
   vig.material.opacity = vigA * (1 - openT); vig.visible = vigA > 0.01 && openT < 0.99
   vig.position.x = (edgeL + edgeR) / 2; vig.scale.x = Math.max(1, ((edgeR - edgeL) / 18) * 1.08)
-  glowA += ((lampOn ? (dark ? 1 : 0.32) : 0) - glowA) * k * 0.3
+  glowA += ((lampOn && LAMP.placed ? (dark ? 1 : 0.32) : 0) - glowA) * k * 0.3
   glow.material.opacity = glowA * (1 - openT); glow.visible = glowA > 0.01 && openT < 0.99 && !quick && aspect > 1.1
 
   // wall switch flips
@@ -662,20 +923,28 @@ function frame(now) {
   // props: placed relative to the shelf, only repainted when they actually change
   const showP = aspect > 1.1 && !quick && openT < 0.99
   for (const o of PR) {
-    const px = o.side ? SHELF_W + o.ax * sR : o.ax * sL
+    const px = o.side ? SHELF_W + (o.offset || 0) : -(o.offset || 0)
     o.m.position.set(px, o.y, o.z)
-    const vis = showP && px - o.hw > edgeL + 0.15 && px + o.hw < edgeR - 0.15
+    const vis = showP && o.placed
     o.m.visible = vis; o.m.material.opacity = 1 - openT
     if (vis && (o.dirty || (o.iv && (!reduce || o.clock) && now - o.last > o.iv))) { o.last = now; o.dirty = false; const U = o.t.userData; U.draw(U.g, U.w, U.h); o.t.needsUpdate = true }
   }
+  positionPlayer()
+  if (cabinet.active) sig += .25
   glow.position.set(LAMP.m.position.x - 0.03, LAMP.m.position.y + 0.33, -2.15)
 
   // shadows are only recomputed while something is actually moving
-  if (Math.abs(sig - sig0) > 1e-4 && !(frames & 1)) { renderer.shadowMap.needsUpdate = true; sig0 = sig }
+  if (Math.abs(sig - sig0) > 1e-4 && (reduce || !(frames & 1))) { renderer.shadowMap.needsUpdate = true; sig0 = sig }
   sun.position.set(cs.x - 3, 5, 10); sun.target.position.set(cs.x, 0, -1)
   ledge.position.x = cs.x
   wall.position.x = cs.x
-  renderer.render(scene, cam)
+  // A motion-reduced shelf only needs to redraw on input, a loaded page or a clock tick.
+  const state = reduce ? [focus, pg, open, dark, lampOn, hover, cabinet.active, cv.width, cv.height, imageRevision,
+    Math.round(spin.x*1000), Math.round(spin.y*1000), open ? 0 : Math.floor(Date.now()/1000)].join('/') : ''
+  if ((!reduce || state !== previousFrame) && (!open || openT < 1 || getComputedStyle(cv).visibility !== 'hidden')) {
+    renderer.render(scene, cam)
+    previousFrame = state
+  }
   requestAnimationFrame(frame)
 }
 const go = () => {
@@ -690,8 +959,8 @@ window.__scenes = SCENES
 
 /* ---------- loose pages that flap when the open book is spun ---------- */
 const PF = 8
-const pfLeaves = books.map((o, i) => {
-  const paper = new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.9 }), pgT = o.N ? pageTex(2 * o.N + 1, BOOKS[i].title) : titlePage(BOOKS[i], i), mat = [new THREE.MeshStandardMaterial({ map: pgT, roughness: 0.78 }), paper, paper, paper, paper, paper]
+const pfLeaves = books.map((o) => {
+  const paper = new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.9 }), pgT = o.mats[0].map, mat = [new THREE.MeshStandardMaterial({ map: pgT, roughness: 0.78 }), paper, paper, paper, paper, paper]
   const out = []
   for (let j = 0; j < PF; j++) {
     const hg = new THREE.Group()
@@ -706,6 +975,7 @@ const pfLeaves = books.map((o, i) => {
 })
 let pfPrev = 0, pfTime = performance.now()
 const pfTick = (now) => {
+  if (document.body.classList.contains('reader')) return
   const dt = Math.min((now - pfTime) / 1000, 0.05) || 0.016
   pfTime = now
   const w = Math.abs(spin.y - pfPrev) / dt
@@ -814,19 +1084,63 @@ try {
   /* ----- tea cup ----- */
   const mug = () => {
     const g = new THREE.Group(), steam = []
-    const china = M({ color: 0xf3ecdc, roughness: 0.25, envMapIntensity: 0.8, side: THREE.DoubleSide })
-    g.add(lathe([[0, 0], [0.2, 0], [0.3, 0.035], [0.32, 0.05], [0.29, 0.05], [0.14, 0.035], [0, 0.035]], china))
-    const cup = new THREE.Group(); cup.position.y = 0.035; g.add(cup)
-    cup.add(lathe([[0, 0], [0.15, 0], [0.17, 0.02], [0.2, 0.36], [0.205, 0.385], [0.19, 0.385], [0.18, 0.34], [0.172, 0.05], [0, 0.04]], china))
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.188, 0.06, 40, 1, true), M({ color: 0xc0553c, roughness: 0.4, side: THREE.DoubleSide })); band.position.y = 0.18; cup.add(band)
-    const tea = new THREE.Mesh(new THREE.CircleGeometry(0.18, 32), M({ color: 0x7a4423, roughness: 0.15 })); tea.rotation.x = -Math.PI / 2; tea.position.y = 0.3; cup.add(tea)
-    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.02, 12, 24, Math.PI), china); hd.position.set(0.195, 0.19, 0); hd.rotation.z = -Math.PI / 2; hd.castShadow = true; cup.add(hd)
+    const china = M({ color: 0xfff4dd, roughness: .19, envMapIntensity: .55, side: THREE.DoubleSide })
+    const gilding = M({ color: 0xe6ac49, metalness: .77, roughness: .24 })
+    const cobalt = M({ color: 0x142d5a, roughness: .22, side: THREE.DoubleSide })
+    const ring = (radius, y, thickness, material = gilding) => {
+      const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 10, 64), material)
+      mesh.rotation.x = Math.PI / 2
+      mesh.position.y = y
+      g.add(mesh)
+    }
+    g.add(lathe([[0,0],[.22,0],[.35,.04],[.39,.078],[.36,.084],[.23,.044],[0,.04]], china))
+    ring(.38,.08,.009)
+    ring(.337,.077,.014,cobalt)
+    ring(.276,.063,.005)
+    g.add(lathe([[0,.04],[.147,.04],[.15,.068],[.12,.09],[.128,.12],[.175,.135],[.226,.21],[.245,.29],[.254,.43],[.266,.47],[.251,.47],[.23,.39],[.18,.17],[0,.13]], china))
+    ring(.145,.063,.011)
+    ring(.128,.112,.012,cobalt)
+    ring(.261,.47,.01)
+    ring(.252,.421,.007)
+    ring(.237,.265,.006)
+    const enamel = mkTex(1024, 128, c => {
+      c.fillStyle = '#0f3262'
+      c.fillRect(0,0,1024,128)
+      for (let j = 0; j < 8; j++) {
+        c.save()
+        c.translate(64 + j * 128, 64)
+        for (let i = 0; i < 8; i++) {
+          c.rotate(Math.PI / 4)
+          c.fillStyle = i % 2 ? '#e6b452' : '#fff4d2'
+          c.beginPath()
+          c.ellipse(0, 30, 9, 21, 0, 0, TWO)
+          c.fill()
+        }
+        c.fillStyle = '#f2bd61'
+        c.beginPath(); c.arc(0,0,10,0,TWO); c.fill()
+        c.restore()
+      }
+    })
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(.255,.243,.147,64,1,true), M({ map:enamel, roughness:.23 }))
+    band.position.y = .343
+    g.add(band)
+    const tea = new THREE.Mesh(new THREE.CircleGeometry(.24,64), M({ color:0x8b411c, roughness:.12 }))
+    tea.rotation.x = -Math.PI / 2
+    tea.position.y = .44
+    g.add(tea)
+    const handle = new THREE.CatmullRomCurve3([[.24,.403],[.38,.444],[.417,.37],[.362,.279],[.237,.207]].map(p => new THREE.Vector3(...p,0)))
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(handle,36,.024,12,false), gilding))
+    for (const y of [.206,.406]) {
+      const join = new THREE.Mesh(new THREE.SphereGeometry(.038,18,12), cobalt)
+      join.position.set(.234,y,0)
+      g.add(join)
+    }
     for (let k = 0; k < 15; k++) { const s = spr(glowTex, 0xffffff, false); steam.push(s); g.add(s) }
     return { g, upd(T, dt, h, px, fade, gl) {
-      g.rotation.y = -0.45 + px * 0.25
+      g.rotation.y = -0.23 + px * 0.15
       steam.forEach((s, k) => {
         const u = (T * 0.2 + k / steam.length) % 1, sc = 0.1 + u * 0.32
-        s.position.set((k % 3 - 1) * 0.07 + Math.sin(u * 6 + k) * 0.05 * u, 0.4 + u * 0.8, Math.cos(u * 5 + k) * 0.03)
+        s.position.set((k % 3 - 1) * 0.07 + Math.sin(u * 6 + k) * 0.05 * u, 0.46 + u * 0.86, Math.cos(u * 5 + k) * 0.03)
         s.scale.set(sc, sc, 1); s.material.opacity = Math.sin(Math.PI * u) * (0.2 + h * 0.22) * fade
         s.material.color.setRGB(1, 1 - 0.08 * gl, 1 - 0.28 * gl)
       })
@@ -836,33 +1150,117 @@ try {
   /* ----- wall clock ----- */
   const clock = () => {
     const g = new THREE.Group()
-    const gold = M({ color: 0xd9a93e, metalness: 1, roughness: 0.3, envMapIntensity: 1.2 })
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 24, 64), gold); rim.castShadow = true; g.add(rim)
+    const gold = M({ color: 0xab8049, metalness: .7, roughness: .48, envMapIntensity: .8 })
+    const grain = mkTex(512,256,(c,w,h) => {
+      c.fillStyle = '#5b2c18'
+      c.fillRect(0,0,w,h)
+      for (let i = 0; i < 310; i++) {
+        c.strokeStyle = i % 3 ? 'rgba(241,158,77,.23)' : 'rgba(30,9,5,.56)'
+        c.lineWidth = .6 + r(i) * 2
+        c.beginPath()
+        for (let x = 0; x <= w; x += 4) {
+          const y = i - 25 + Math.sin(x * .025 + i * .03) * 6 + Math.sin(x * .05 + i * .06) * 3
+          c.lineTo(x, y)
+        }
+        c.stroke()
+      }
+    })
+    const walnut = M({map:grain, roughness:.39, envMapIntensity:.55})
+    const shadowMap = mkTex(256,256,c => {
+      const gradient = c.createRadialGradient(128,128,78,128,128,128)
+      gradient.addColorStop(0,'rgba(32,15,3,.58)')
+      gradient.addColorStop(.63,'rgba(32,15,3,.16)')
+      gradient.addColorStop(1,'rgba(32,15,3,0)')
+      c.fillStyle = gradient
+      c.fillRect(0,0,256,256)
+    })
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.68,1.68), M({map:shadowMap,opacity:.8,depthWrite:false}))
+    shadow.position.set(.064,-.084,-.218)
+    g.add(shadow)
+    const casing = new THREE.Mesh(new THREE.CylinderGeometry(.59,.61,.18,80),walnut)
+    casing.rotation.x = Math.PI/2
+    casing.position.z = -.104
+    g.add(casing)
+    const bezel = (r, width, z, material) => {
+      const part = new THREE.Mesh(new THREE.TorusGeometry(r,width,16,80), material)
+      part.position.z = z
+      g.add(part)
+    }
+    bezel(.575,.076,-.012,walnut)
+    bezel(.552,.024,.062,walnut)
+    const pendulum = new THREE.Group()
+    g.add(pendulum)
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.65,12),gold)
+    rod.position.set(0,-.75,-.04)
+    pendulum.add(rod)
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(.105,32,24),gold)
+    bob.scale.z = .4
+    bob.position.set(0,-1.06,-.04)
+    pendulum.add(bob)
+    const shadowBob = new THREE.Mesh(new THREE.PlaneGeometry(.38,.38),M({map:shadowMap,opacity:.5,depthWrite:false}))
+    shadowBob.position.set(.055,-1.12,-.22)
+    pendulum.add(shadowBob)
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.011, 24, 64), gold); rim.castShadow = true; g.add(rim)
     const back = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 48), M({ color: 0x2a2a30, roughness: 0.6 })); back.rotation.x = Math.PI / 2; back.position.z = -0.01; g.add(back)
     const faceTex = mkTex(1024, 1024, (c, n) => {
-      const cx = n / 2; c.fillStyle = '#f6f1e3'; c.fillRect(0, 0, n, n); c.strokeStyle = c.fillStyle = '#17171a'; c.textAlign = 'center'
+      const cx = n / 2
+      const dial = c.createRadialGradient(cx,cx,0,cx,cx,cx)
+      dial.addColorStop(0,'#254944'); dial.addColorStop(1,'#081a1c')
+      c.fillStyle = dial; c.fillRect(0,0,n,n)
+      c.strokeStyle = c.fillStyle = '#ffe4a2'; c.textAlign = 'center'
+      const numerals = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII']
       for (let k = 0; k < 60; k++) { const an = k * TWO / 60, big = k % 5 === 0, r2 = n * (big ? 0.4 : 0.43); c.lineWidth = n * (big ? 0.008 : 0.003); c.beginPath(); c.moveTo(cx + n * 0.46 * Math.cos(an), cx + n * 0.46 * Math.sin(an)); c.lineTo(cx + r2 * Math.cos(an), cx + r2 * Math.sin(an)); c.stroke() }
       c.font = `600 ${n * 0.08}px ${SERIF}`
-      for (let k = 1; k <= 12; k++) { const an = k * TWO / 12 - Math.PI / 2; c.fillText(String(k), cx + n * 0.33 * Math.cos(an), cx + n * 0.33 * Math.sin(an) + n * 0.028) }
-      c.font = `${n * 0.03}px ${MONO}`; c.fillText('SAKTHIVEL & CO.', cx, cx - n * 0.15); c.fillText('COIMBATORE \u00B7 IST', cx, cx + n * 0.22)
+      for (let k = 1; k <= 12; k++) { const an = k * TWO / 12 - Math.PI / 2; c.fillText(numerals[k-1], cx + n * 0.33 * Math.cos(an), cx + n * 0.33 * Math.sin(an) + n * 0.028) }
     })
     const face = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), M({ map: faceTex, roughness: 0.55, envMapIntensity: 0.3 })); face.position.z = 0.03; g.add(face)
-    const ink = M({ color: 0x17171a, roughness: 0.4, metalness: 0.3 }), red = M({ color: 0xc0392b, roughness: 0.4 })
-    const hand = (len, tail, wd, z, mt) => { const geo = new THREE.BoxGeometry(wd, len + tail, 0.012); geo.translate(0, (len - tail) / 2, 0); const mh = new THREE.Mesh(geo, mt); mh.position.z = z; g.add(mh); return mh }
+    const ink = M({ color: 0xffedba, roughness: 0.4, metalness: 0.3 }), red = M({ color: 0xc0392b, roughness: 0.4 })
+    const hand = (len, tail, wd, z, mt) => {
+      const shape = new THREE.Shape()
+      shape.moveTo(0,len)
+      shape.lineTo(wd*.8,len*.72)
+      shape.lineTo(wd*.33,len*.51)
+      shape.lineTo(wd*.4,-tail)
+      shape.lineTo(-wd*.4,-tail)
+      shape.lineTo(-wd*.33,len*.51)
+      shape.lineTo(-wd*.8,len*.72)
+      shape.closePath()
+      const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.006,bevelEnabled:false}),mt)
+      mesh.position.z = z
+      g.add(mesh)
+      return mesh
+    }
     const hh = hand(0.25, 0.04, 0.035, 0.05, ink), mh = hand(0.37, 0.05, 0.026, 0.06, ink), sh = hand(0.41, 0.09, 0.01, 0.07, red)
     const hub = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), red); hub.position.z = 0.075; g.add(hub)
-    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), M({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0, envMapIntensity: 1.5 })); glass.position.z = 0.09; g.add(glass)
+    const reflection = mkTex(512,512,c => {
+      const gradient = c.createLinearGradient(68,0,330,470)
+      gradient.addColorStop(0,'rgba(245,250,255,.6)')
+      gradient.addColorStop(.32,'rgba(241,246,255,.12)')
+      gradient.addColorStop(.33,'rgba(241,246,255,0)')
+      gradient.addColorStop(1,'rgba(255,218,169,.1)')
+      c.fillStyle = gradient
+      c.fillRect(0,0,512,512)
+    })
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.479,64,16,0,TWO,0,Math.PI/2),
+      M({map:reflection,opacity:.52,roughness:.15,depthWrite:false,envMapIntensity:.45}))
+    glass.rotation.x = Math.PI/2
+    glass.scale.y = .13
+    glass.position.z = .081
+    g.add(glass)
     const eb = (x) => { const c1 = 2.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2) }
-    return { g, upd(T, dt, h, px, fade, gl, py) {
+    return { g, upd() {
       const s = ((Date.now() + 19800000) / 1000) % 43200, sc = s % 60
+      pendulum.rotation.z = reduce ? 0 : Math.sin(s * Math.PI) * .1
+      g.scale.multiplyScalar(.83)
       hh.rotation.z = -(s / 43200) * TWO; mh.rotation.z = -((s / 60) % 60) / 60 * TWO
       sh.rotation.z = -(Math.floor(sc) + eb(Math.min(1, (sc % 1) / 0.2))) * TWO / 60
       ink.emissive.setHex(0xffe6a8); ink.emissiveIntensity = (typeof dark !== 'undefined' && dark) ? 0.55 : 0
-      g.rotation.set(-py * 0.05, px * 0.09, 0)
+      g.rotation.set(0, 0, 0)
     } }
   }
 
   const add = (src, build, wall) => { if (!src) return; const it = build(); it.src = src; it.wall = wall; it.hv = 0; it.g.visible = false; scene.add(it.g); src.m.material.visible = false; src.iv = 0; items.push(it) }
+  add(musicProp, () => gramophone(M, mkTex, reduce, cabinet), false)
   add(find(/About me/), plant, false)
   add(find(/RRR|1st place/), trophy, false)
   add(find(/Chai/), mug, false)
@@ -894,7 +1292,8 @@ try {
       if (!on) return
       it.hv += ((i === hovI ? 1 : 0) - it.hv) * Math.min(1, dt * 6)
       it.g.position.set(m.position.x, it.wall ? m.position.y : shelfY, m.position.z + (it.wall ? 0.06 : 0))
-      it.g.scale.setScalar((0.8 + 0.2 * fade) * (1 + it.hv * 0.05))
+      const locked = it.src === musicProp && cabinet.active
+      it.g.scale.setScalar(locked ? 1 : (0.8 + 0.2 * fade) * (1 + it.hv * 0.05))
       it.upd(T, dt, it.hv, Math.max(-1, Math.min(1, mx)), fade, gl, Math.max(-1, Math.min(1, my)))
     })
     const lampOk = typeof LAMP !== 'undefined' && LAMP && LAMP.m
@@ -923,4 +1322,5 @@ try {
 } catch (e) {
   console.warn('final touch skipped', e)
   items.forEach((it) => { it.src.m.material.visible = true; it.g.visible = false })
+}
 }

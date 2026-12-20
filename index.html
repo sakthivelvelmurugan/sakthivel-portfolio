@@ -1,20 +1,69 @@
 <!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><title>Sakthivel V | Full-stack developer</title>
-<meta name="description" content="Sakthivel V, full-stack developer in Coimbatore. Java, Spring Boot and React projects, an AI documentation tool shipped at Litz Tech India, and a 1814 LeetCode rating."/>
-<meta property="og:title" content="Sakthivel V | Full-stack developer"/><meta property="og:description" content="An interactive 3D bookshelf portfolio: experience, projects, skills, contests and certifications."/><meta property="og:type" content="website"/><meta name="theme-color" content="#dedfd6"/>
+<meta name="description" content="Sakthivel V is a full-stack developer in Coimbatore. Explore RepoDNA, CommentBox and his work as a software engineering intern at Litz Tech India."/>
+<meta property="og:title" content="Sakthivel V | Full-stack developer"/><meta property="og:description" content="I build tools for reading unfamiliar code. Open a book to see my projects, internship work and coding contest results."/><meta property="og:type" content="website"/><meta name="theme-color" content="#dedfd6"/>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2317171a'/%3E%3Ctext x='32' y='44' font-size='30' text-anchor='middle' fill='%23f1e6d0' font-family='Georgia'%3ESV%3C/text%3E%3C/svg%3E"/>
-<script>try{var c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))throw 0}catch(e){window.__nogl=1}</script>
+
 </head>
 <body>
-<canvas id="bgc"></canvas>
-<h1 class="sr-only">Sakthivel V, full-stack developer</h1>
-<main id="app" aria-label="Interactive 3D bookshelf. Use the arrow keys or the section tabs."></main>
-<header class="top"><b>Sakthivel V</b><nav><button class="btn" id="dm" aria-pressed="false">Dark</button><button class="btn" id="qv">Quick view</button><a class="btn solid" href="/Sakthivel_Resume.pdf" download>Resume ↓</a></nav></header>
-<div class="sub"><span>Full-stack developer · Java, Spring Boot, React · Open to internships and full-time roles</span><button id="back" hidden>‹ Back to shelf</button></div>
-<div class="marquee"><div id="mq"></div></div>
-<div class="pills" id="pills"><button class="solid" id="ob">Open book ›</button><a href="/Sakthivel_Resume.pdf" download>Resume ↓</a></div>
-<div id="flip"><button class="btn" id="fp">‹ Previous page</button><span id="fl"></span><button class="btn" id="fn">Next page ›</button></div>
-<aside id="panel"></aside>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <filter id="stage-light" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0 .04 .19 .36 .49 .59 .68 .77 .86 .95 1"/>
+      <feFuncG type="table" tableValues="0 .04 .19 .37 .50 .60 .69 .78 .87 .95 1"/>
+      <feFuncB type="table" tableValues="0 .04 .16 .32 .45 .56 .66 .76 .85 .94 1"/>
+    </feComponentTransfer>
+    <feColorMatrix type="saturate" values=".8"/>
+  </filter>
+</svg>
+<header class="top">
+  <button id="keyboard" aria-pressed="true">Single-key shortcuts on</button>
+  <h1 class="sr-only">Sakthivel V, full-stack developer</h1>
+  <div class="signature"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 9Q10 5 2 6v18q8-1 14 3 6-4 14-3V6q-8-1-14 3v18M5 3q7 0 11 4 4-4 11-4"/></svg><b>Sakthivel V</b><span>Available for work</span></div>
+  <nav aria-label="Portfolio controls"><button id="sound" class="btn" aria-pressed="false">Effects off</button><button class="btn" id="dm" aria-pressed="false">Dark</button><button class="btn" id="qv">Quick view</button><button id="record-switch" class="btn" aria-label="Gramophone controls" title="Gramophone controls" aria-controls="record-controls" aria-expanded="false" hidden>
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V6l11-2v11.5M9 10l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.4" fill="currentColor"/></svg>
+  </button><a class="btn solid" href="/Sakthivel_Resume.pdf" download>Resume &darr;</a></nav>
+</header>
+<main>
+<button id="gramophone" type="button" aria-label="Play gramophone" aria-controls="record-controls" aria-describedby="record-help" aria-keyshortcuts="ArrowLeft ArrowRight" hidden>
+  <span class="notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♪</i></span>
+</button>
+<span class="sr-only" id="record-help">Click to play or pause. Use the left and right arrows to change records.</span>
+<div id="record-controls" role="group" aria-label="Gramophone controls" hidden>
+  <div class="plate" role="status" aria-atomic="true"><span></span></div>
+  <div class="record-keys">
+    <button type="button" id="record-prev" aria-label="Previous track" title="Previous track">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h2.5v14H3zm14 0L6 10l11 7z"/></svg>
+    </button>
+    <button type="button" id="record-play" aria-label="Play" title="Play">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15L17.5 10z"/></svg>
+    </button>
+    <button type="button" id="record-next" aria-label="Next track" title="Next track">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.5 3H17v14h-2.5zM3 3l11 7-11 7z"/></svg>
+    </button>
+    <button type="button" id="record-mute" aria-label="Mute music" title="Mute music">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.6 5.5a9 9 0 0 1 0 13"/></svg>
+    </button>
+    <input id="record-volume" aria-label="Music volume" type="range" min="0" max="100" value="32">
+  </div>
+</div>
+<div class="stream" aria-hidden="true" inert></div>
+<div id="app" aria-hidden="true"></div>
+<div class="sub"><button id="back" hidden>&larr; Back to shelf</button></div>
+<div class="mast"><div aria-hidden="true">Full-stack developer</div><strong aria-hidden="true">Sakthivel <em>V</em></strong><small>I build developer tools, train ML models and compete in coding contests.</small></div>
+<div class="pills" id="pills"><button id="prev" aria-label="Previous book">&larr;</button><button class="solid" id="ob">Open About</button><button id="next" aria-label="Next book">&rarr;</button></div>
+<div id="flip"><button class="btn" id="fp" aria-label="Previous page">&larr;</button><button id="fl" title="Enlarge page" aria-haspopup="dialog"></button><button class="btn" id="fn" aria-label="Next page">&rarr;</button></div>
+<dialog id="read" aria-labelledby="pageTitle"></dialog>
+<dialog id="viewer" aria-labelledby="albumTitle">
+  <header><h2 id="albumTitle"></h2><button data-close autofocus>Close &times;</button></header>
+  <figure><div class="viewer-image"></div><figcaption aria-live="polite"></figcaption></figure>
+  <footer>
+    <button data-move="-1" aria-label="Previous image">&larr;</button>
+    <a target="_blank" rel="noopener">Full size &#8599;</a>
+    <button data-move="1" aria-label="Next image">&rarr;</button>
+  </footer>
+</dialog>
+<section id="panel" inert aria-label="Book contents"></section>
 <nav id="tabs" aria-label="Sections"></nav>
 <div id="quick" hidden></div>
-<script type="module" src="/src/main.js"></script>
-<script type="module" src="/src/a11y.js"></script></body></html>
+</main>
+<script type="module" src="/src/boot.js"></script></body></html>

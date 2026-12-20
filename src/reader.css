@@ -1,0 +1,65 @@
+.capture { display:block; margin:20px 0; cursor:zoom-in; font:12px var(--mono); }
+.capture img { display:block; width:100%; height:auto; border-radius:12px; margin:0 0 10px; }
+.photo-link { display:block; position:relative; border-radius:10px; cursor:zoom-in; }
+button.photo-link { width:100%; padding:0; }
+.photo-link img, .photo-frame { display:block; width:100%; height:auto; border-radius:inherit; }
+.photo-frame { position:relative; overflow:hidden; }
+.photo-frame img { position:absolute; max-width:none; }
+.featured .photo-link::after, .board .photo-link::after {
+  content:'↗'; position:absolute; bottom:8px; right:8px; width:26px; height:26px;
+  border-radius:50%; font:16px/26px var(--mono); color:white; background:#120d18c9; text-align:center;
+}
+html body #flip #fl { cursor:zoom-in; font:inherit; border-bottom:1px dotted; padding:6px 0; }
+#fl::after { content:'  /  Read'; }
+#read { width:min(630px,95vw); max-height:90dvh; margin:auto; padding:26px; border:0; background:#fff6e2; color:#211d18; border-radius:16px; }
+#read::backdrop { background:#080b12be; }
+#read h2 { font:400 48px/1.1 var(--display); margin:22px 0; }
+#read p { margin:15px 0; overflow-wrap:anywhere; }
+#read .reader-actions { display:flex; justify-content:space-between; align-items:center; }
+#read .reader-actions button { padding:10px; }
+#read button:disabled { opacity:.4; }
+#read .photo-link { margin:14px auto 0; }
+#read .photo-link:has(img[src="/photos/sakthivel.png"]) { max-width:260px; }
+.album {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr));
+  aspect-ratio:1.4; gap:6px; width:100%;
+}
+.album button { position:relative; padding:0; border-radius:6px; background:color-mix(in srgb, currentColor 9%, transparent); cursor:zoom-in; }
+.album img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.album button:hover img { filter:brightness(1.1); }
+.album-2, .album-3 { aspect-ratio:1.84; grid-template-columns: 44fr 56fr; }
+.album-2 button, .album-3 button:first-child { grid-row:span 2; }
+.album-2 button:last-child img { object-fit:contain; background:#fff; }
+.album-5 { grid-template-rows:repeat(3,minmax(0,1fr)); }
+.album-5 button:first-child { grid-row:span 2; }
+.event-post { display:inline-block; align-self:flex-start; font:500 12px/1.6 var(--mono); text-decoration:underline; text-underline-offset:4px; }
+#read .album { margin:16px 0 8px; }
+#viewer {
+  width:min(960px,96vw); max-height:96dvh; margin:auto; padding:clamp(12px,2vw,22px);
+  border:1px solid #fff3; border-radius:16px; background:#1e1924; color:#fff6e2;
+}
+#viewer::backdrop { background:#080610df; }
+#viewer header, #viewer footer { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+#viewer h2 { font:400 clamp(22px,4vw,32px)/1.1 var(--display); margin:0; }
+#viewer button, #viewer a { min-width:44px; min-height:44px; padding:0 12px; border-radius:22px; border:1px solid #fff6; font:500 13px/42px var(--mono); }
+#viewer footer button { font-size:20px; }
+#viewer footer:has(button[hidden]) { justify-content:center; }
+.viewer-image > img { display:block; object-fit:contain; width:100%; height:min(63dvh,105vw); margin:12px auto; }
+.viewer-image .photo-frame { width:min(100%,93dvh); margin:12px auto; }
+#viewer figcaption { margin:12px 0; font:400 15px/1.4 var(--serif); text-align:center; }
+@media(max-height:540px) {
+  .viewer-image > img { height:43dvh; margin:4px auto; }
+  .viewer-image .photo-frame { width:min(100%,64dvh); margin:4px auto; }
+  #viewer figcaption { margin:4px 0; font-size:13px; }
+}
+#sound { min-width:8em; }
+@media(max-width:480px){ html body .top .btn { font-size:11px; padding:8px; } .signature svg { width:23px; } }
+@media(max-width:365px){ .top .signature {display:none;} .top nav {width:100%; justify-content:space-between;} }
+
+#summary { display:none; }
+@media(max-width:850px), (orientation:portrait), (max-height:540px) {
+  #summary:not([hidden]) { display:block; color:#221e18; background:#fff6e2; padding:20px; border-radius:12px; margin:8px 0 22px; overflow-wrap:anywhere; }
+  #summary strong { font:400 2.3rem/1.1 var(--display); }
+  #summary p { margin-top:12px; }
+}
+@media(max-width:390px) { html body #flip {gap:6px;} html body #flip button {padding:5px 10px;} }

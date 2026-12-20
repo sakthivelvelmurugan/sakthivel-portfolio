@@ -1,7 +1,6 @@
 html { -webkit-text-size-adjust: 100%; }
 .cards { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
 .flow li { flex: 1 1 min(150px, 100%); }
-.board li { grid-template-columns: clamp(64px, 12vw, 110px) 1fr; }
 .row .btn { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
 #tabs { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 

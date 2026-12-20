@@ -1,0 +1,83 @@
+
+:root { --accent: #263e34; --bg: #f6ead6; --display: 'Instrument Serif', Georgia, serif; }
+body .top { height: 68px; padding-inline: clamp(16px,3vw,56px); }
+.signature { display:flex; align-items:center; gap:12px; }
+.signature b { display:none; }
+.signature span { font:12px var(--mono); display:flex; align-items:center; gap:9px; }
+.signature span::before { content:''; width:7px; height:7px; border-radius:50%; background:#36805a; box-shadow:0 0 0 4px #508e5b22; }
+.dark .signature span::before, .open .signature span::before { background:#a4deb1; }
+body .top nav { align-items:center; }
+html body .top .btn { padding:10px 17px; font-size:12px; }
+#dm { border-color: transparent; }
+body .sub { border:0; display:none; }
+body.open .sub { display:flex; left:3%; right:auto; top:68px; padding:0; z-index:6; }
+.mast { position:fixed; top:max(62px,calc(var(--shelf-top, 225px) - clamp(158px, 19vh, 208px))); width:100%; text-align:center; pointer-events:none; transition:opacity .3s; }
+.mast div,.mast small { font:500 11px var(--mono); letter-spacing:.19em; text-transform:uppercase; }
+.mast strong { display:block; font:400 clamp(70px,11vh,128px)/1 var(--display); letter-spacing:-.045em; margin:3px 0 7px; }
+.mast em { color:#924a31; }
+.dark .mast em { color:#f7b689; }
+.mast small { letter-spacing:.06em; text-transform:none; font-size:13px; }
+.open .mast,.qv .mast { opacity:0; }
+.pills { bottom:calc(77px + env(safe-area-inset-bottom)); align-items:center; }
+html body .pills button { height:42px; min-width:42px; font-size:18px; padding:0 10px; }
+html body .pills #ob { font-size:13px; padding:0 22px; min-width:174px; }
+body #tabs { bottom:calc(16px + env(safe-area-inset-bottom)); }
+html body.open #panel { top:82px; left:41%; right:3%; bottom:84px; padding:24px clamp(20px,2.6vw,48px) 40px; border-radius:18px; }
+#panel:focus:not(:focus-visible), #quick:focus { outline:none; }
+html body #panel:focus-visible { outline:1px solid #ffffff50; }
+body #flip { width:41%; bottom:94px; }
+html body #flip button, html body #flip button::first-letter { font-size:18px; }
+#flip button:disabled { opacity:.4; cursor:default; }
+html body .hint { top:auto; bottom:150px; left:20.5%; transform:translateX(-50%); white-space:nowrap; background:none; }
+body.open:not(.pages) .hint { bottom:100px; }
+html body #panel .banner { padding:clamp(18px,2vw,34px); }
+html body .banner p:last-child { font:400 1.04rem/1.55 var(--serif); max-width:43ch; }
+html body .banner .art { opacity:.48; }
+#panel .pnav { margin-bottom:18px; }
+#panel .pnav button { font-size:12px; padding:8px 12px; }
+html body #quick { top:68px; padding:0 5% 90px; }
+#quick section { margin:auto; padding-block:42px; }
+#quick section h2 { font:400 3.6rem/1.1 var(--display); margin-bottom:22px; }
+#quick article + article { margin-top:42px; }
+.reader :is(#app,#tabs,#pills,#qv,.hint,#stage,#panel,#flip,.sub), .qv .mast { display:none; }
+.qv .signature b,.open .signature b { display:block; }
+.qv .signature span,.open .signature span { display:none; }
+@media (max-width:850px), (orientation:portrait), (max-height:540px) {
+  html body.open #panel { inset:100px 12px 80px; padding:18px; }
+  html body.open.pages #panel { bottom:134px; }
+  body.open #app,body.open .hint { visibility:hidden; }
+  html body.pages #flip { width:100%; bottom:78px; }
+  .mast { top:max(66px,calc(var(--shelf-top, 340px) - clamp(158px,21vw,195px))); }
+  .mast strong { font-size:clamp(62px,16vw,88px); margin:8px 0 12px; }
+}
+@media (max-width:600px) {
+  html body .top { height:60px; padding:0 12px; }
+  html body .top .btn { padding:9px 11px; font-size:11px; }
+  .signature span, .signature b { display:none !important; }
+  body.open .sub { top:58px; left:18px; }
+  html body #quick { top:60px; }
+  .mast small { font-size:12px; }
+  .mast div { font-size:10px; }
+  html body .banner .art { opacity:.22; }
+  #panel .pnav { display:grid; grid-template-columns:1fr 1fr; }
+  #panel .pnav button { font-size:11px; padding:7px 5px; border-radius:10px; }
+  html body #panel { bottom:calc(78px + env(safe-area-inset-bottom)); }
+  html body.open.pages #panel { bottom:calc(134px + env(safe-area-inset-bottom)); }
+  html body.pages #flip { bottom:calc(78px + env(safe-area-inset-bottom)); }
+}
+@media (max-height:710px) {
+  .mast { top:max(60px,calc(var(--shelf-top, 200px) - 142px)); }
+  .mast strong { font-size:60px; margin:3px 0; }
+}
+@media (max-height:540px) {
+  .mast { display:none; }
+  .signature b { display:block; }
+  .signature span { display:none; }
+  html body.open #panel { top:64px; bottom:60px; }
+  body.open .sub { top:20px; left:30%; }
+  body #tabs { bottom:6px; }
+  .pills { bottom:60px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none !important; animation:none !important; }
+}

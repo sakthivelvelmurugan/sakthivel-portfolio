@@ -1,0 +1,12 @@
+Recordings from Freesound, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Trimmed, faded, normalized and converted to mono 24 kHz PCM.
+
+page.wav — https://freesound.org/people/qubodup/sounds/442857/
+paper.wav — https://freesound.org/people/OwlStorm/sounds/151221/
+open.wav — https://freesound.org/people/Ultra-Edward/sounds/793604/
+close.wav — https://freesound.org/people/zmobie/sounds/319809/
+slide.wav — https://freesound.org/people/TurboFool/sounds/561017/
+cup.wav — https://freesound.org/people/TheHiraHira/sounds/460241/
+clock.wav — https://freesound.org/people/TheHiraHira/sounds/442647/
+click.wav — https://freesound.org/people/Crinkem/sounds/496330/
+award.wav — https://freesound.org/people/steffcaffrey/sounds/452371/

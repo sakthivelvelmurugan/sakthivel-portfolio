@@ -1,10 +1,8 @@
-// Retain the preferred lower level for the first recording.
-const records = [
-  { name: 'It’s Been a Long, Long Time', id: 1095518509, gain: .5 },
-  { name: 'Old Enough to Understand', id: 1703381490, gain: 1 },
-  // Amna · Golden Brown (Slowed + Instrumental)
-  { name: 'Golden Brown', id: 2457758025, gain: 1, endMs: 60_000 }
-]
+import { playlist } from './playlist.js'
+
+const available = document.querySelector('meta[name="portfolio-records"]')?.content.split(',') || []
+const records = playlist.filter(record => available.includes(record.file))
+export let hasRecords = records.length > 0
 
 const player = document.querySelector('#gramophone')
 const trigger = document.querySelector('#record-switch')
@@ -14,9 +12,7 @@ const label = plate.querySelector('span')
 const playButton = controls.querySelector('#record-play')
 const mute = controls.querySelector('#record-mute')
 const volume = controls.querySelector('#record-volume')
-const mount = document.querySelector('.stream')
-let current = 0, playing = false, widget, pending = false, ready = false
-let api, version = 0, timeout, endTimer, docked
+let current = 0, playing = false, pending = false, audio, endTimer, loadTimer, docked
 
 // The brass trim and native controls share one set of dimensions.
 // On very small shelves the horn still plays, with controls in the toolbar.
@@ -29,6 +25,7 @@ function reveal(show) {
 }
 
 export function placePlayer(box) {
+  if (!hasRecords) return
   const fits = !!box && box.unit >= 70
   player.hidden = !box
   player.classList.toggle('shelf-player', !!box)
@@ -55,7 +52,7 @@ export function placePlayer(box) {
 // Fit the printed name to the inner rim, including after fonts load or the view changes.
 const fitLabel = new ResizeObserver(() => {
   if (!label.offsetWidth) return
-  const scale = Math.min(1, (plate.clientWidth - (docked ? 6 : 28)) / label.offsetWidth)
+  const scale = Math.min(1, (plate.clientWidth - (docked ? 6 : 0)) / label.offsetWidth)
   label.style.transform = 'scaleX(' + scale + ')'
 })
 fitLabel.observe(plate)
@@ -72,6 +69,7 @@ function display(message = records[current].name) {
   playButton.classList.toggle('loading', pending)
   playButton.querySelector('path').setAttribute('d', pending ? 'M4 4h12v12H4z'
     : playing ? 'M4 3h4v14H4zm8 0h4v14h-4z' : 'M5 2.5v15L17.5 10z')
+  controls.querySelector('.record-number').textContent = '0' + (current + 1) + ' / 0' + records.length
   label.textContent = message
 }
 
@@ -83,7 +81,7 @@ try {
 let lastAudible = volume.valueAsNumber || 32
 
 function applyVolume() {
-  if (ready) widget.setVolume(Math.round(volume.valueAsNumber * records[current].gain))
+  if (audio) audio.volume = volume.valueAsNumber * records[current].gain / 100
 }
 function updateVolume() {
   const level = volume.valueAsNumber
@@ -109,107 +107,95 @@ mute.onclick = () => {
   saveVolume()
 }
 updateVolume()
-display()
-
-function library() {
-  if (window.SC?.Widget) return Promise.resolve(window.SC.Widget)
-  if (!api) {
-    api = new Promise((resolve,reject) => {
-      const script = document.createElement('script')
-      script.src = 'https://w.soundcloud.com/player/api.js'
-      script.onload = () => window.SC?.Widget ? resolve(window.SC.Widget) : script.onerror()
-      script.onerror = () => { script.remove(); api = null; reject(new Error('Player unavailable')) }
-      document.head.append(script)
-    })
+function syncPlaylist() {
+  hasRecords = records.length > 0
+  for (const button of controls.querySelectorAll('#record-prev, #record-next')) button.hidden = records.length < 2
+  const help = document.querySelector('#record-help')
+  help.hidden = !hasRecords
+  if (records.length < 2) {
+    player.removeAttribute('aria-keyshortcuts')
+    help.textContent = 'Click to play or pause.'
   }
-  return api
+  if (!hasRecords) {
+    reveal(false)
+    trigger.hidden = player.hidden = true
+  }
 }
+syncPlaylist()
+if (hasRecords) display()
 
 function reset() {
-  version++
-  clearTimeout(timeout)
+  clearTimeout(loadTimer)
   clearTimeout(endTimer)
-  widget?.pause()
-  mount.replaceChildren()
-  widget = null
-  playing = pending = ready = false
-}
-function fail() {
-  reset()
-  display('Unavailable · Retry or skip')
+  if (audio) {
+    const old = audio
+    audio = null
+    old.pause()
+    old.removeAttribute('src')
+    old.load()
+  }
+  playing = pending = false
 }
 
-async function load(index) {
-  reset()
-  current = (index + records.length) % records.length
-  const token = version
+function start(track, direction = 1) {
   pending = true
   display()
-  timeout = setTimeout(fail, 22000)
-  try {
-    const Widget = await library()
-    if (token !== version) return
-    const frame = document.createElement('iframe')
-    frame.title = 'SoundCloud audio'
-    frame.tabIndex = -1
-    frame.allow = 'autoplay; encrypted-media'
-    frame.src = 'https://w.soundcloud.com/player/?' + new URLSearchParams({
-      url: 'https://api.soundcloud.com/tracks/' + records[current].id,
-      color: '#945022', auto_play: false, show_comments: false, show_artwork: true
-    })
-    mount.append(frame)
-    widget = Widget(frame)
-    const bind = (event, fn) => widget.bind(event, data => { if (version === token) fn(data) })
-    const { endMs } = records[current]
-    if (endMs) {
-      // Follow the stream clock so loading, buffering and pauses do not consume the minute.
-      const checkEnd = position => {
-        if (version !== token || !playing) return
-        clearTimeout(endTimer)
-        const remaining = endMs - position
-        if (remaining <= 0) load(current + 1)
-        else if (remaining <= 1000) {
-          endTimer = setTimeout(() => widget.getPosition(checkEnd), Math.max(10, remaining))
-        }
-      }
-      bind(Widget.Events.PLAY_PROGRESS, event => checkEnd(event.currentPosition))
+  function failed(error) {
+    if (audio !== track) return
+    if (error?.name === 'NotAllowedError') {
+      reset()
+      display('Tap to play')
+      return
     }
-    bind(Widget.Events.READY, () => {
-      if (ready) return
-      ready = true
-      clearTimeout(timeout)
-      applyVolume()
-      timeout = setTimeout(() => {
-        pending = false
-        display('Tap to play')
-      }, 6500)
-      widget.play()
-    })
-    bind(Widget.Events.PLAY, () => {
-      clearTimeout(timeout)
-      pending = false
-      playing = true
-      applyVolume()
-      display()
-    })
-    bind(Widget.Events.PAUSE, () => {
-      if (!playing) return
-      clearTimeout(endTimer)
-      playing = false
-      display()
-    })
-    bind(Widget.Events.FINISH, () => load(current + 1))
-    bind(Widget.Events.ERROR, fail)
-  } catch {
-    if (version === token) fail()
+    reset()
+    // Drop broken files for this visit so navigation cannot retry them forever.
+    records.splice(current, 1)
+    syncPlaylist()
+    if (hasRecords) load(direction < 0 ? current - 1 : current, direction)
   }
+  track.onerror = failed
+  loadTimer = setTimeout(failed, 6000)
+  track.play().catch(failed)
+}
+
+function load(index, direction = index < current ? -1 : 1) {
+  if (!hasRecords) return
+  reset()
+  current = (index + records.length) % records.length
+  const { file, endMs } = records[current]
+  const track = audio = new Audio()
+  track.src = '/music/' + file
+  applyVolume()
+  const next = () => { if (audio === track) load(current + 1) }
+  function checkEnd() {
+    if (track !== audio || track.paused || !endMs) return
+    clearTimeout(endTimer)
+    const left = endMs - track.currentTime * 1000
+    if (left <= 0) next()
+    else if (left < 1000) endTimer = setTimeout(checkEnd, Math.max(20, left))
+  }
+  track.ontimeupdate = checkEnd
+  track.onended = next
+  track.onplaying = () => {
+    if (track !== audio || track.paused) return
+    clearTimeout(loadTimer)
+    pending = false
+    playing = true
+    display()
+    checkEnd()
+  }
+  start(track, direction)
 }
 
 function toggle() {
   if (pending) { reset(); display(); return }
-  if (!ready) { load(current); return }
-  if (playing) widget.pause()
-  else widget.play()
+  if (!audio) { load(current); return }
+  if (playing) {
+    clearTimeout(endTimer)
+    audio.pause()
+    playing = false
+    display()
+  } else start(audio)
 }
 player.onclick = () => {
   if (docked) reveal(true)
@@ -219,7 +205,7 @@ playButton.onclick = toggle
 controls.querySelector('#record-prev').onclick = () => load(current - 1)
 controls.querySelector('#record-next').onclick = () => load(current + 1)
 player.onkeydown = event => {
-  if (!['ArrowLeft','ArrowRight'].includes(event.key)) return
+  if (records.length < 2 || !['ArrowLeft','ArrowRight'].includes(event.key)) return
   event.stopPropagation()
   event.preventDefault()
   if (docked) reveal(true)

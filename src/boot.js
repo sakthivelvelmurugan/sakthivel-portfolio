@@ -6,6 +6,7 @@ import '@fontsource/instrument-serif/400-italic.css'
 import './style.css'
 import { quickView } from './quick.js'
 import { placePlayer } from './music.js'
+import { setShelfThemeHandler } from './theme.js'
 
 import './a11y.js'
 import './library.css'
@@ -13,6 +14,8 @@ import './reader.css'
 import './sound.js'
 import './access.css'
 import './music.css'
+import './quick.css'
+import './header.css'
 
 
 
@@ -25,12 +28,7 @@ function showReader() {
   const quick = document.querySelector('#quick')
   quick.innerHTML = quickView()
   quick.hidden = false
-  const theme = document.querySelector('#dm')
-  theme.onclick = () => {
-    const dark = document.body.classList.toggle('dark')
-    theme.textContent = dark ? 'Light' : 'Dark'
-    theme.setAttribute('aria-pressed', String(dark))
-  }
+  setShelfThemeHandler(null)
 }
 
 async function start() {

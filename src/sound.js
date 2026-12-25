@@ -10,10 +10,8 @@ const cues = {
   click: [['click', .19]]
 }
 function label() {
-  button.textContent = enabled ? 'Effects on' : 'Effects off'
   button.setAttribute('aria-pressed', String(enabled))
   button.title = enabled ? 'Turn off sound effects' : 'Turn on sound effects'
-  button.setAttribute('aria-label', button.textContent + ' (FX)')
 }
 try { enabled = localStorage.getItem('portfolio-sound') === 'on' } catch {}
 label()

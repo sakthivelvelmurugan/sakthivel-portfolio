@@ -43,6 +43,7 @@ function paragraph(g, text, y, size, weight) {
 }
 
 export function printPage(g, book, index, reverse, image, logos = []) {
+  g.imageSmoothingQuality = 'high'
   const [title, sub, detail, note, media] = pages[book.id][index]
   g.fillStyle = '#fff6e2'
   g.fillRect(0, 0, 512, 768)

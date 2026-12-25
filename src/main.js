@@ -1,6 +1,7 @@
-import { cabinet, placePlayer } from './music.js'
+import { cabinet, hasRecords, placePlayer } from './music.js'
 import { gramophone } from './gramophone.js'
 import { quickView } from './quick.js'
+import { setShelfThemeHandler, syncThemeColor, toggleTheme } from './theme.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as THREE from 'three'
@@ -10,7 +11,9 @@ import { play } from './sound.js'
 
 export function init(canvas, context) {
 const $ = (s) => document.querySelector(s)
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+let reduce = motion.matches
+const flatReader = matchMedia('(max-width:850px), (orientation:portrait), (max-height:540px)')
 const SERIF = '"Fraunces Variable", Georgia, serif', MONO = '"JetBrains Mono Variable", monospace'
 const D = 2, GAP = 0.04, CT = 0.05, TH = [0.34, 0.5, 0.44, 0.38, 0.52, 0.47, 0.36, 0.46, 0.3], HS = [3, 2.9, 3.06, 2.94, 3.02, 3.05, 2.9, 3.08, 2.96]
 let focus = 0, open = false, quick = false, openT = 0, hover = -1, dist = 10, aspect = 1, vh = 5, pg = 0
@@ -22,6 +25,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true, powerPreference: 'high-performance' })
 const maxBuffer = context.getParameter(context.MAX_RENDERBUFFER_SIZE)
 const maxViewport = context.getParameter(context.MAX_VIEWPORT_DIMS)
+const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 let uiScale = 1
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -46,8 +50,9 @@ ledge.position.set(0, -1.57, -1.1); ledge.receiveShadow = true; scene.add(ledge)
 
 const tex = (w, h, draw, q = 2) => {
   const c = document.createElement('canvas'); c.width = Math.round(w * q); c.height = Math.round(h * q)
-  const g = c.getContext('2d'); g.scale(q, q); draw(g, w, h)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.userData = { g, w, h, draw, resize(scale) {
+  const g = c.getContext('2d')
+  if (q) { g.scale(q, q); draw(g, w, h) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAnisotropy; t.userData = { g, w, h, draw, resize(scale) {
     if (scale === q) return
     // Reallocate only the visible print, avoiding an 8K texture for every hidden leaf.
     t.dispose()
@@ -288,29 +293,28 @@ const pageTex = (n, book) => {
   const imagePath = pages[book.id][index][4]?.src
   let image
   const logos = []
-  const texture = tex(512, 768, g => printPage(g, book, index, n % 2 === 0, image, logos), 1)
-  if (book.id === 'competitive' && n % 2) {
-    const names = index ? [pages.competitive[index][0]] : platforms
-    names.forEach((name, i) => {
-      const icon = new Image()
-      icon.onload = () => {
-        logos[i] = icon
-        imageRevision++
-        texture.userData.draw(texture.userData.g)
-        texture.needsUpdate = true
-      }
-      icon.src = logoPath(name)
-    })
-  }
-  if (imagePath && n % 2) {
-    const preload = new Image()
-    preload.onload = () => {
-      image = preload
+  // Allocate the printed leaves and fetch their media only when this book is opened.
+  const texture = tex(512, 768, g => printPage(g, book, index, n % 2 === 0, image, logos), 0)
+  function load(src, assign) {
+    const media = new Image()
+    media.decoding = 'async'
+    media.onload = () => {
+      assign(media)
       imageRevision++
       texture.userData.draw(texture.userData.g)
       texture.needsUpdate = true
+      wake()
     }
-    preload.src = imagePath
+    media.src = src
+  }
+  texture.userData.prepare = () => {
+    texture.userData.prepare = null
+    if (n % 2 === 0) return
+    if (book.id === 'competitive') {
+      const names = index ? [pages.competitive[index][0]] : platforms
+      names.forEach((name, i) => load(logoPath(name), icon => { logos[i] = icon }))
+    }
+    if (imagePath) load(imagePath, photo => { image = photo })
   }
   return texture
 }
@@ -325,15 +329,22 @@ const SL = D - 0.06
 const books = BOOKS.map((b, i) => {
   const L = LOOK[i], t = TH[i], h = HS[i], N = pages[b.id].length - 1, g = new THREE.Group(), c = new THREE.Color(L.c)
   const sp = spine(L, b, i, Math.round(t * 250), 750), cv = cover(b, i)
-  cv.minFilter = THREE.LinearMipmapNearestFilter
-  sp.minFilter = THREE.LinearMipmapNearestFilter
+  // Keep fine lettering distinct instead of blending two adjacent mip levels.
+  sp.minFilter = cv.minFilter = THREE.LinearMipmapNearestFilter
   const paper = endpaper(b)
   const leaves = Array.from({length: 2*N+1}, (_,j) => pageTex(j+1,b))
   const body = new THREE.Mesh(new RoundedBoxGeometry(t, h, D, 4, Math.min(0.05, t * 0.32)), [mat(leaves[2 * N]), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
   const pivot = new THREE.Group(); pivot.position.set(t / 2 + N * 0.014 + CT / 2, 0, D / 2)
   const plate = new THREE.Mesh(new RoundedBoxGeometry(CT, h + 0.06, D + 0.04, 3, 0.02), [mat(cv), mat(paper), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
+  // The four narrow faces have the same finish. Submit them as one draw.
+  const groups = plate.geometry.groups
+  groups[2].count += groups.splice(3).reduce((count, face) => count + face.count, 0)
   plate.position.set(0, 0, -(D + 0.04) / 2)
   pivot.add(plate); g.add(body, pivot)
+  // A closed book needs just one solid page block behind the cover.
+  const block = new THREE.Mesh(new THREE.BoxGeometry(.014 * N + .004, h - .08, SL), edgeMat())
+  block.position.x = t / 2 + .007 * N
+  g.add(block)
   const sheets = []
   for (let k = 0; k < N; k++) {
     const sq = new THREE.Group(); sq.position.set(0, 0, D / 2)
@@ -342,9 +353,9 @@ const books = BOOKS.map((b, i) => {
     sm.frustumCulled = false; sq.add(sm); g.add(sq); sheets.push({ sp: sq, a: 0, sm, ra: -9 })
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true })
-  const mats = []; g.traverse((o) => o.isMesh && mats.push(...o.material))
+  const mats = []; g.traverse((o) => o.isMesh && mats.push(...[o.material].flat()))
   scene.add(g)
-  return { g, pivot, mats, t, h, N, sheets, sp, print: [paper,...leaves], covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2 }
+  return { g, pivot, block, mats, t, h, N, sheets, sp, print: [paper,...leaves], inside: [plate.material[1], body.material[0]], covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2, f: +(i === focus) }
 })
 // pages bend while turning: the free edge trails the spine, then catches up
 function bendSheet(sh, A) {
@@ -373,7 +384,9 @@ const shade = (g, x, y, w) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); 
 const lg = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q }
 const WALLH = ['#fff3db', '#ecc9c2', '#c9d4ea', '#ecdcae', '#d9c4de', '#c6ded1', '#bddbe0', '#e0c7b0', '#cfcfd4']
 const WALLC = WALLH.map((c) => new THREE.Color(c))
-const WALL_DARK = '#2c313b', WALLD_C = new THREE.Color('#353b47')
+// Keep each book's hue subdued so the light shelf text stays legible.
+const WALL_DARK = ['#403629', '#492b32', '#273754', '#443818', '#412c49', '#203e33', '#193d47', '#483020', '#34343c']
+const WALLD_C = WALL_DARK.map((c) => new THREE.Color(c))
 const wallTex = tex(1024, 1024, (g, w, h) => {
   g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h)
   for (let k = 0; k < 14; k++) { const x = r(k) * w, y = r(k + 30) * h, q = g.createRadialGradient(x, y, 10, x, y, 260); q.addColorStop(0, 'rgba(0,0,0,.05)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }
@@ -394,7 +407,7 @@ vig.position.set(0, 0, -2.39); vig.visible = false; scene.add(vig)
 const glowTex = tex(256, 256, (g, w, h) => { const q = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); q.addColorStop(0, 'rgba(255,208,128,1)'); q.addColorStop(0.22, 'rgba(255,184,100,.55)'); q.addColorStop(0.55, 'rgba(255,150,70,.14)'); q.addColorStop(1, 'rgba(255,140,60,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }, 1)
 glowTex.generateMipmaps = false; glowTex.minFilter = THREE.LinearFilter
 const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.5), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
-glow.position.z = -2.15; glow.visible = false; scene.add(glow)
+glow.visible = false; scene.add(glow)
 
 const frameDraw = (page) => {
   const photo = new Image()
@@ -402,6 +415,7 @@ const frameDraw = (page) => {
     const frame = page === 0 ? javaFrame : nvidiaFrame
     frame.dirty = true
     imageRevision++
+    wake()
   }
   photo.src = certificates[page][3]
   return (g, w, h) => {
@@ -499,11 +513,11 @@ const LAMP = prop({ side: 1, y: B0 + 0.67, z: -0.5, iv: 0, go: () => setLamp(!la
   g.fillStyle = '#f0d68c'; g.beginPath(); g.arc(sx1 - 16 + sw, sy1 + 41, 3.4, 0, TAU); g.fill()
   if (on) { g.globalCompositeOperation = 'lighter'; const bl = g.createRadialGradient(cx, sy1 + 4, 6, cx, sy1 + 4, w * 0.62); bl.addColorStop(0, `rgba(255,214,140,${0.42 * fl})`); bl.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = bl; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over' }
 }, 1.1, 1.34)
-const setLamp = (v) => { lampOn = v; LAMP.dirty = true; LAMP.iv = v ? 140 : 0 }
+const setLamp = (v) => { lampOn = v; LAMP.dirty = true; LAMP.iv = v ? 140 : 0; wake() }
 // clock, ticking like a real quartz movement
 const clockProp = prop({ side: 1, y: 1.12, z: -2.2, iv: 200, clock: true, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Coimbatore time (IST)' }, (g, w) => {
   const c = w / 2, R = w * 0.46; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c + 5, c + 8, R + 4, 0, TAU); g.fill()
-  g.fillStyle = lg(g, 0, 0, w, w, '#e2c27a', '#7e5f2e', '#d8b866'); g.beginPath(); g.arc(c, c, R + 4, 0, TAU); g.fill(); g.fillStyle = '#f6f1e3'; g.beginPath(); g.arc(c, c, R - 8, 0, TAU); g.fill()
+  g.fillStyle = lg(g, 0, 0, w, w, '#e2c27a', '#7e5f2e', '#d8b866'); g.beginPath(); g.arc(c, c, R + 4, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(c, c, R - 8, 0, TAU); g.fill()
   g.strokeStyle = '#17171a'; g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `600 ${w * 0.075}px ${SERIF}`
   for (let k = 0; k < 60; k++) { const a = (k * TAU) / 60, big = k % 5 === 0; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(c + (R - 12) * C(a), c + (R - 12) * S(a)); g.lineTo(c + (R - (big ? 26 : 19)) * C(a), c + (R - (big ? 26 : 19)) * S(a)); g.stroke() }
   for (let k = 1; k <= 12; k++) { const a = (k * TAU) / 12 - Math.PI / 2; g.fillText(String(k), c + R * 0.66 * C(a), c + R * 0.66 * S(a) + w * 0.026) }
@@ -518,7 +532,7 @@ const javaFrame = prop({ side: 0, y: 0.88, z: -2.2, go: () => { setFocus(BOOKS.f
 const nvidiaFrame = prop({ side: 0, y: 0.88, z: -2.2, go: () => { setFocus(BOOKS.findIndex(book => book.id === 'certs')); openBook(); turn(1) }, tip: 'Certifications' }, frameDraw(1), 1.02, .91, 3)
 // the wall switch: lights off = dark mode
 const SW = { t: 0 }
-const SWP = prop({ side: 1, y: 0.67, z: -2.3, go: () => setDark(!dark), label: 'Room lights switch (toggles dark mode)', tip: 'Turn the lights off' }, (g, w, h) => {
+const SWP = prop({ side: 1, y: 0.67, z: -2.3, go: toggleTheme, label: 'Room lights switch (toggles dark mode)', tip: 'Turn the lights off' }, (g, w, h) => {
   const p = SW.t, cx = w / 2, x = 12, y = 10, W = w - 24, H = h - 26
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.roundRect(x + 4, y + 8, W, H, 20); g.fill()
   g.fillStyle = lg(g, x, y, x + W, y + H, '#fffdf4', '#e6e0cf'); g.beginPath(); g.roundRect(x, y, W, H, 20); g.fill()
@@ -554,19 +568,38 @@ PR.filter(o => o !== musicProp).forEach((o) => { const b = document.createElemen
 
 /* ---------- 2D overlay pieces ---------- */
 const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0a2723', '#0c2a31', '#3a2010', '#131316']
-const applyTint = () => { document.body.style.setProperty('--tint', TINT[focus]); document.body.style.setProperty('--wallc', dark ? WALL_DARK : WALLH[focus]) }
+const applyTint = () => {
+  const wallColor = dark ? WALL_DARK[focus] : WALLH[focus]
+  document.body.style.setProperty('--tint', TINT[focus])
+  document.body.style.setProperty('--wallc', wallColor)
+  syncThemeColor()
+}
 const TABS = $('#tabs')
 TABS.innerHTML = BOOKS.map((b, i) => `<button data-i="${i}">${b.title}</button>`).join('')
 TABS.onclick = (e) => { const i = e.target.dataset.i; if (i !== undefined) setFocus(+i) }
 function fit() {
   ;[...TABS.children].forEach((e, i) => { e.classList.toggle('on', i === focus); e.setAttribute('aria-current', i === focus ? 'true' : 'false') })
-  TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' })
+  TABS.children[focus].scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduce || !previousFrame ? 'instant' : 'smooth' })
   const selected = BOOKS[focus]
   $('#ob').textContent = selected.id === 'competitive' ? 'Open book' : 'Open ' + selected.title
   $('#ob').setAttribute('aria-label', selected.id === 'competitive' ? 'Open book, ' + selected.title : $('#ob').textContent)
 }
-const setFocus = (i) => { if (i !== focus) play('slide'); focus = Math.max(0, Math.min(BOOKS.length - 1, i)); pg = 0; lastCov = performance.now() + 700; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; applyTint(); fit(); updateFlip(); if (open) renderPanel() }
+const setFocus = (i) => {
+  const next = clamp(i, 0, BOOKS.length - 1)
+  if (next === focus && pg === 0) return
+  if (next !== focus) play('slide')
+  focus = next
+  pg = 0
+  lastCov = performance.now() + 480
+  spin.tx = 0
+  spin.ty = Math.round(spin.y / TAU) * TAU
+  applyTint()
+  fit()
+  updateFlip()
+  if (open) renderPanel()
+}
 function updateFlip() {
+  wake()
   refreshPrint()
   const n = books[focus].N
   document.body.classList.toggle('pages', open && n > 0)
@@ -584,6 +617,7 @@ function turn(d) {
   const next = clamp(pg + d, 0, books[focus].N)
   if (pg === next) return
   pg = next
+  $('#panel').style.setProperty('--turn', d < 0 ? '-16px' : '16px')
   play('page')
   updateFlip()
   const id = BOOKS[focus].id
@@ -597,7 +631,7 @@ function turn(d) {
     const [title, sub, detail, note, media] = pages[BOOKS[focus].id][pg]
     summary.hidden = pg === 0
     summary.innerHTML = `<strong>${title}</strong><p>${sub}</p><p>${detail}</p><p>${note}</p>${media && id === 'certs' ? certificateLink(media.src, sub) : ''}`
-    if (matchMedia('(max-width:850px), (orientation:portrait), (max-height:540px)').matches) $('#panel').scrollTop = 0
+    if (flatReader.matches) $('#panel').scrollTop = 0
   }
   if (reader.open) enlarge(reader, BOOKS[focus], pg)
 }
@@ -605,14 +639,16 @@ const step = (d) => setFocus(focus + d)
 
 function renderPanel() {
   const b = BOOKS[focus], P = $('#panel')
+  P.style.setProperty('--turn', focus < Number(P.dataset.book) ? '-16px' : '16px')
+  P.dataset.book = focus
   P.innerHTML = `<div class="run"><span>Book</span><span>${focus + 1} / ${BOOKS.length}</span></div><h2 class="head">${b.title}</h2>${['projects', 'arena'].includes(b.id) ? "" : '<section id="summary" hidden></section>'}<div id="pg">${html[b.id]()}</div>`
-  P.scrollTop = 0
+  P.scrollTo({top:0, behavior:'instant'})
   if (b.id === 'projects') showProject()
 }
 function showProject() {
   const panel = $('#panel')
   panel.querySelectorAll('article').forEach((article, i) => { article.hidden = i !== pg })
-  panel.scrollTop = 0
+  panel.scrollTo({top:0, behavior:'instant'})
 }
 $('#panel').addEventListener('click', e => {
   const button = e.target.closest('[data-p]')
@@ -627,6 +663,9 @@ function openBook() {
   $('#panel').inert = false
   play('open')
   tip.style.opacity = 0; renderPanel(); open = true; document.body.classList.add('open'); $('#back').hidden = false; pg = 0; updateFlip()
+  $('#panel').classList.add('show')
+  playerLayout = 'toolbar'
+  placePlayer(null)
   
 }
 function closeBook() {
@@ -639,11 +678,18 @@ function closeBook() {
 function toggleQuick() {
   play('page')
   quick = !quick
-  if (quick) { playerLayout = 'toolbar'; placePlayer(null); closeBook(); $('#quick').innerHTML = quickView() }
+  if (quick) {
+    spin.p = openT = 0
+    playerLayout = 'toolbar'
+    placePlayer(null)
+    closeBook()
+    if (!$('#quick').firstElementChild) $('#quick').innerHTML = quickView()
+  }
   $('#quick').hidden = !quick
   if (quick) $('#quick').scrollTop = 0
   document.body.classList.toggle('qv', quick)
-  $('#qv').textContent = quick ? 'Back to shelf' : 'Quick view'
+  syncThemeColor()
+  $('#qv span').textContent = quick ? 'Back to shelf' : 'Quick view'
 }
 $('#ob').onclick = openBook
 $('#back').onclick = closeBook
@@ -652,18 +698,14 @@ $('#fp').onclick = () => turn(-1)
 $('#fn').onclick = () => turn(1)
 
 /* ---------- theme: the wall switch, the header button and the D key all do the same thing ---------- */
-const setDark = (v) => {
-  dark = v; document.body.classList.toggle('dark', v)
+const setShelfTheme = (v) => {
+  dark = v
+  // Match the wall to the foreground immediately, even when Quick View pauses the renderer.
+  wallMat.color.copy(dark ? WALLD_C[focus] : WALLC[focus])
   setLamp(v)
   SWP.tip = v ? 'Turn the lights on' : 'Turn the lights off'
-  const b = $('#dm'); if (b) { b.textContent = v ? 'Light' : 'Dark'; b.setAttribute('aria-pressed', String(v)) }
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v ? WALL_DARK : '#dedfd6'
-  try { localStorage.setItem('theme', v ? 'dark' : 'light') } catch (e) {}
   applyTint()
 }
-let initDark = matchMedia('(prefers-color-scheme: dark)').matches
-try { const t = localStorage.getItem('theme'); if (t) initDark = t === 'dark' } catch (e) {}
-const dm = $('#dm'); if (dm) dm.onclick = () => setDark(!dark)
 
 /* ---------- input ---------- */
 const ray = new THREE.Raycaster(), v2 = new THREE.Vector2()
@@ -689,17 +731,24 @@ const tipShow = (pi, e) => { if (pi < 0) { tip.style.opacity = 0; return } tip.t
 const cv = renderer.domElement
 cv.style.touchAction = 'none'
 let down = null, acc = 0, lastW = 0, pm = null
-cv.addEventListener('pointerdown', (e) => { down = { x: e.clientX, fx: e.clientX, lx: e.clientX, ly: e.clientY, moved: false } })
-cv.addEventListener('pointerleave', () => { pm = null; hover = -1; tip.style.opacity = 0 })
+cv.addEventListener('pointerdown', e => {
+  down = { x:e.clientX, y:e.clientY, fx:e.clientX, lx:e.clientX, ly:e.clientY, moved:false }
+  spin.v = 0
+  wake()
+})
+cv.addEventListener('pointerleave', () => { pm = null; hover = -1; tip.style.opacity = 0; wake() })
+addEventListener('pointercancel', () => { down = null; pm = null; hover = -1; wake() })
 addEventListener('pointermove', (e) => {
+  if (down || (!open && e.target === cv)) wake()
   if (down) {
-    if (Math.abs(e.clientX - down.x) > 6) down.moved = true
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true
     if (open && down.moved) { spin.ty += (spin.v = (e.clientX - down.lx) * 0.01); spin.tx = clamp(spin.tx + (e.clientY - down.ly) * 0.006, -0.45, 0.45) }
     down.lx = e.clientX; down.ly = e.clientY
     if (!open && Math.abs(e.clientX - down.fx) > 70) { step(e.clientX < down.fx ? 1 : -1); down.fx = e.clientX }
   } else if (e.target === cv) pm = e
 })
 addEventListener('pointerup', (e) => {
+  if (down) wake()
   if (down && down.moved && open) spin.ty += (spin.v || 0) * 12; if (down && !down.moved && !quick) {
     if (open) { if (books[focus].N && C(spin.y) > 0.5 && pickFocus(e)) turn(e.clientX > spineX() ? 1 : -1) }
     else { const pi = propAt(e); if (pi >= 0) PR[pi].go(); else { const i = pick(e); if (i === focus) openBook(); else if (i >= 0) setFocus(i) } }
@@ -707,7 +756,7 @@ addEventListener('pointerup', (e) => {
   down = null
 })
 addEventListener('wheel', (e) => {
-  if (open || quick || document.body.classList.contains('reader') || e.target.closest?.('#record-controls')) return
+  if (open || quick || document.body.classList.contains('reader') || e.target.closest?.('#record-controls, #tabs')) return
   acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
   const now = Date.now()
   if (Math.abs(acc) > 50 && now - lastW > 140) { step(acc > 0 ? 1 : -1); acc = 0; lastW = now }
@@ -724,7 +773,7 @@ addEventListener('keydown', (e) => {
   if (window.singleKeyShortcuts === false && k.length === 1) return
   if (e.repeat && ['q','d'].includes(k.toLowerCase())) return
   if (k.toLowerCase() === 'q') return toggleQuick()
-  if (k.toLowerCase() === 'd') return setDark(!dark)
+  if (k.toLowerCase() === 'd') return toggleTheme()
   if (quick) return
   if (open && books[focus].N && (k === 'ArrowRight' || k === 'ArrowLeft')) { const d = k === 'ArrowRight' ? 1 : -1, n = pg + d; if (n < 0 || n > books[focus].N) return step(d); return turn(d) }
   if (k === 'ArrowRight') step(1)
@@ -735,23 +784,31 @@ addEventListener('keydown', (e) => {
 
 function sizeBuffer() {
   const w = innerWidth, h = innerHeight
-  const pixels = Math.min(7680 * 4320, maxBuffer * maxBuffer)
+  // Supersample the shelf even at 1x. Keep the same resolution throughout a turn.
+  const pixels = 3840 * 2160
   const ratio = Math.min(Math.max(devicePixelRatio, 2), 3, Math.sqrt(pixels / (w*h)),
     Math.min(maxBuffer,maxViewport[0],7680)/w, Math.min(maxBuffer,maxViewport[1],7680)/h)
-  renderer.setDrawingBufferSize(w, h, ratio)
+  if (cv.width !== Math.floor(w * ratio) || cv.height !== Math.floor(h * ratio)) renderer.setDrawingBufferSize(w, h, ratio)
   uiScale = Math.max(1, Math.min(w/1760, h/990))
   document.documentElement.style.setProperty('--ui-scale', uiScale)
 }
 
 function refreshPrint() {
   const height = renderer.domElement.height * 3.12 / vh
-  const scale = clamp(Math.ceil(height / 768), 1, 4)
+  const scale = clamp(Math.ceil(height / 768), 1, 3)
   books.forEach((book,i) => {
     book.sp.userData.resize(Math.max(2, scale))
     book.covT.userData.resize(i === focus ? Math.max(1.5, scale) : 1)
+    if (!open || flatReader.matches || i !== focus) {
+      if (book.printScale > 1) book.print.forEach(texture => texture.userData.resize(1))
+      book.printScale = 1
+      return
+    }
+    book.printScale = Math.max(1.5, scale)
     book.print.forEach((texture,j) => {
-      const visible = open && i === focus && (j === 2*pg || j === 2*pg+1)
-      texture.userData.resize(visible ? scale : 1)
+      const visible = j === 2*pg || j === 2*pg+1
+      texture.userData.prepare?.()
+      texture.userData.resize(visible ? book.printScale : 1)
     })
   })
 }
@@ -775,7 +832,12 @@ function size() {
   fit()
   refreshPrint()
 }
-addEventListener('resize', size)
+let resizing = false
+addEventListener('resize', () => {
+  if (resizing) return
+  resizing = true
+  requestAnimationFrame(() => { resizing = false; size(); wake() })
+})
 
 /* ---------- main loop ---------- */
 const cs = { i: 0, x: 0, y: 0, z: 0 }
@@ -804,7 +866,7 @@ const rightWall = [[clockProp,1.14],[SWP,.52]]
 function arrangeProps() {
   const space = z => Math.min(-edgeX(-1,z), edgeX(1,z) - SHELF_W)
   musicProp.placed = false
-  arrange(innerWidth >= 568 && innerHeight >= 300 ? leftShelf : leftShelf.slice(1), space(-.1))
+  arrange(hasRecords && innerWidth >= 568 && innerHeight >= 300 ? leftShelf : leftShelf.slice(1), space(-.1))
   arrange(rightShelf, space(-.1))
   // The back wall is further from the camera. Reserve the projected book width.
   const inset = SHELF_C * 2.2 / cam.position.z
@@ -832,23 +894,60 @@ function positionPlayer() {
   })
 }
 let previousFrame = '', imageRevision = 0
-let last = performance.now(), lastCov = 0, sig0 = -1, frames = 0
+let last = 0, lastCov = 0, sig0 = -1, frames = 0
 let edgeL = -9, edgeR = 12, vigA = 0, glowA = 0, wallSh = 0.16
+let pendingFrame = 0, idleTimer = 0, activeUntil = 0
+let slowFrames = 0, limited = false
+function schedule() {
+  clearTimeout(idleTimer)
+  if (!pendingFrame && !document.hidden && !quick) pendingFrame = requestAnimationFrame(frame)
+}
+function wake() {
+  activeUntil = performance.now() + 1200
+  schedule()
+}
+document.addEventListener('visibilitychange', () => { last = 0; wake() })
+motion.addEventListener('change', () => { reduce = motion.matches; previousFrame = ''; wake() })
+new MutationObserver(wake).observe($('#record-controls'), {attributes:true, attributeFilter:['hidden']})
+// Pause behind Quick view, and resume after the click changes its visibility.
+new MutationObserver(wake).observe($('#quick'), {attributes:true,attributeFilter:['hidden']})
 
 function frame(now) {
+  pendingFrame = 0
   if (document.body.classList.contains('reader')) return
-  if (quick && !openT) { previousFrame = ''; requestAnimationFrame(frame); return }
-  const dt = Math.min((now - last) / 1000, 0.15)
-  const k = reduce ? 1 : 1 - Math.exp(-dt * 6.5)
+  if (quick || (open && flatReader.matches)) {
+    previousFrame = ''
+    spin.p = openT = 0
+    last = 0
+    playerLayout = 'toolbar'
+    placePlayer(null)
+    return
+  }
+  const dt = last ? Math.min((now - last) / 1000, .35) : 1 / 60
+  // Avoid queuing expensive transparent passes when the GPU cannot keep up.
+  // Ignore initial shader compilation and intentional gaps between idle frames.
+  if (last && frames > 2 && !reduce) {
+    slowFrames = clamp(slowFrames + (dt > .055 ? 1 : -1), 0, 10)
+    if (slowFrames >= 5) limited = true
+    else if (slowFrames === 0) limited = false
+  }
+  const snap = reduce || (limited && spin.p !== +open)
+  const k = snap ? 1 : 1 - Math.exp(-dt * 9)
   last = now
   TM = now / 1000
 
   frames++
-  if (!reduce && !quick && openT < 0.02 && now - lastCov > (renderer.domElement.height > 2160 ? 330 : 125)) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
+  if (!reduce && !limited && !open && openT === 0 && now - lastCov > (cv.height > 1440 ? 250 : 125)) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
 
 
-  spin.p = reduce ? +open : clamp((spin.p || 0) + (open ? dt / 0.8 : -dt / 0.55), 0, 1); openT = spin.p * spin.p * (3 - 2 * spin.p)
-  spin.x += (spin.tx - spin.x) * k * 0.5; spin.y += (spin.ty - spin.y) * k * 0.5; spin.w = (spin.w || 0) + (clamp((spin.y - (spin.py ?? spin.y)) * 40, -1.5, 1.5) - (spin.w || 0)) * 0.25; spin.py = spin.y
+  spin.p = snap ? +open : clamp((spin.p || 0) + (open ? dt / .58 : -dt / .42), 0, 1)
+  openT = spin.p * spin.p * (3 - 2 * spin.p)
+  const follow = snap ? 1 : 1 - Math.exp(-dt * 8)
+  spin.x += (spin.tx - spin.x) * follow
+  spin.y += (spin.ty - spin.y) * follow
+  const velocity = clamp((spin.y - (spin.py ?? spin.y)) / Math.max(dt,.001) * .65, -1.5, 1.5)
+  spin.w = snap ? 0 : THREE.MathUtils.damp(spin.w || 0, velocity, 16, dt)
+  spin.py = spin.y
   let x = 0
   books.forEach((o, i) => { const tw = i === focus ? D + 0.1 : o.t + GAP; o.w += (tw - o.w) * k; o.x = x + o.w / 2; x += o.w })
   let sig = openT * 7 + spin.x * 3 + spin.y * 5 + x
@@ -864,11 +963,16 @@ function frame(now) {
     o.z += (tz - o.z) * k
     o.f = openT ? o.f + ((f ? 1 : 0) - o.f) * k : +f; const fl = openT * o.f
     o.g.position.set(o.x, o.h / 2 - 1.5 + fl * 0.15 + o.hv * 0.16, o.z + fl * 0.5)
-    o.g.rotation.set(-0.24 * fl + spin.x * fl + o.hv * 0.08, o.ry + 0.34 * fl + spin.y * fl + (f && !reduce ? S(now / 2400) * 0.05 * (1 - openT) : 0), 0)
+    o.g.rotation.set(-0.24 * fl + spin.x * fl + o.hv * 0.08, o.ry + 0.34 * fl + spin.y * fl + (f && !reduce && !limited ? S(now / 2400) * 0.05 * (1 - openT) : 0), 0)
     const A = -Math.PI * 0.93, base = o.t / 2, stk = o.N * 0.014
     o.pivot.rotation.y = A * fl - (f && !open ? o.hv * 0.32 : 0) + (f ? (spin.w || 0) * 0.12 * fl : 0)
     o.pivot.position.x = base + stk + CT / 2 - stk * fl
+    const showPages = fl > .001
+    o.block.visible = !showPages
+    for (const side of o.inside) side.visible = showPages
     o.sheets.forEach((sh, j) => {
+      sh.sp.visible = showPages
+      if (!showPages) { sh.a = 0; return }
       sh.a += ((f && open && j < pg ? 1 : 0) - sh.a) * k
       sh.sp.position.x = base + 0.014 * (o.N - j) - 0.011 + (CT + 0.014 * (2 * j + 1) - 0.014 * o.N) * sh.a
       const b4 = sh.sp.rotation.y; bendSheet(sh, A); { const r0 = sh.sp.rotation.y === b4 ? b4 - (sh.fo || 0) : sh.sp.rotation.y; sh.fo = f && open ? (spin.w || 0) * 0.18 * S(TM * 15 + j * 1.1) * (0.4 + j / (o.N + 1)) : 0; sh.sp.rotation.y = r0 + sh.fo }
@@ -886,35 +990,27 @@ function frame(now) {
   const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cy = ((shelfOffset + openT * (65 - shelfOffset)) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 40)) / H0) * vh * zf)
   if (!cs.i) { cs.i = 1; cs.a = free; cs.b = spreadX }
-  const pan = reduce ? 1 : k * .55
+  const pan = snap ? 1 : 1 - Math.exp(-dt * 7)
   cs.a += (free - cs.a) * pan; cs.b += (spreadX - cs.b) * pan; cs.x = cs.a + (cs.b - cs.a) * openT; cs.y = cy; cs.z = dist * zf
   cam.position.set(cs.x, cs.y, cs.z); cam.lookAt(cs.x, cs.y, 0); cam.updateMatrixWorld()
   sig += cs.x * 3 + cs.y * 2 + cs.z
 
-  const pe = $('#panel'), v = clamp((openT - 0.45) / 0.55, 0, 1), chg = v !== pe._v; pe._v = v
-  if (chg) pe.style.visibility = v > 0 ? 'visible' : 'hidden'
-  if (chg) pe.style.opacity = v
-  if (chg) pe.style.transform = reduce ? 'none' : `translateX(${(v - 1) * 60}px) scale(${0.94 + 0.06 * v})`
-  pe.style.pointerEvents = open && v > 0.6 ? 'auto' : 'none'
-  if (open && v > 0 && !pe.classList.contains('show')) pe.classList.add('show')
-  if (chg) $('#flip').style.opacity = v
-
   // wall colour, room falloff and lamp light
-  wallMat.color.lerp(dark ? WALLD_C : WALLC[focus], reduce ? 1 : k * .5)
+  wallMat.color.lerp(dark ? WALLD_C[focus] : WALLC[focus], reduce ? 1 : k * .5)
   const wTr = openT > 0.003; if (wallMat.transparent !== wTr) wallMat.transparent = wTr
   wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
-  wallSh += ((dark ? 0.34 : 0.16) * (1 - 0.6 * openT) - wallSh) * k * 0.5
+  wallSh += ((dark ? 0.34 : 0.16) * (1 - 0.6 * openT) - wallSh) * (reduce ? 1 : k * 0.5)
   wall.material.opacity = wallSh; wall.position.z = -D - 0.25 + 1.55 * openT
   const so = Math.max(0, 1 - openT * 2.5); scene.children.forEach((c) => { if (c === ledge || c.name === 'bracket') { c.material.transparent = true; c.material.opacity = so; c.visible = so > 0.01 } })
   if (openT < 0.02) {
     edgeL = edgeX(-1, -1.5); edgeR = edgeX(1, -1.5)
     arrangeProps()
   }
-  vigA += ((dark ? 1 : 0) - vigA) * k * 0.4
+  vigA += ((dark ? 1 : 0) - vigA) * (reduce ? 1 : k * 0.4)
   vig.material.opacity = vigA * (1 - openT); vig.visible = vigA > 0.01 && openT < 0.99
   vig.position.x = (edgeL + edgeR) / 2; vig.scale.x = Math.max(1, ((edgeR - edgeL) / 18) * 1.08)
-  glowA += ((lampOn && LAMP.placed ? (dark ? 1 : 0.32) : 0) - glowA) * k * 0.3
-  glow.material.opacity = glowA * (1 - openT); glow.visible = glowA > 0.01 && openT < 0.99 && !quick && aspect > 1.1
+  glowA += ((lampOn && LAMP.placed ? (dark ? 1 : 0.32) : 0) - glowA) * (reduce ? 1 : k * 0.3)
+  glow.material.opacity = glowA * .55 * (1 - openT); glow.visible = glowA > 0.01 && openT < 0.99 && !quick && aspect > 1.1
 
   // wall switch flips
   const swT = dark ? 1 : 0
@@ -931,7 +1027,8 @@ function frame(now) {
   }
   positionPlayer()
   if (cabinet.active) sig += .25
-  glow.position.set(LAMP.m.position.x - 0.03, LAMP.m.position.y + 0.33, -2.15)
+  // Keep the halo on the wall behind the switch and clock.
+  glow.position.set(LAMP.m.position.x - 0.03, LAMP.m.position.y + 0.33, wallMesh.position.z + .05)
 
   // shadows are only recomputed while something is actually moving
   if (Math.abs(sig - sig0) > 1e-4 && (reduce || !(frames & 1))) { renderer.shadowMap.needsUpdate = true; sig0 = sig }
@@ -941,16 +1038,23 @@ function frame(now) {
   // A motion-reduced shelf only needs to redraw on input, a loaded page or a clock tick.
   const state = reduce ? [focus, pg, open, dark, lampOn, hover, cabinet.active, cv.width, cv.height, imageRevision,
     Math.round(spin.x*1000), Math.round(spin.y*1000), open ? 0 : Math.floor(Date.now()/1000)].join('/') : ''
-  if ((!reduce || state !== previousFrame) && (!open || openT < 1 || getComputedStyle(cv).visibility !== 'hidden')) {
+  if (!reduce || state !== previousFrame) {
+    pfTick(now)
     renderer.render(scene, cam)
-    previousFrame = state
+    previousFrame = state || 'painted'
   }
-  requestAnimationFrame(frame)
+  if (reduce || ((openT === 1 || limited) && now > activeUntil && !down && Math.abs(spin.ty - spin.y) < .001)) {
+    last = 0
+    if (!open && clockProp.m.visible) idleTimer = setTimeout(schedule, 1000 - Date.now() % 1000)
+  } else if (!open && !down && now > activeUntil) {
+    // Pace ambient motion separately from direct manipulation on high-refresh screens.
+    idleTimer = setTimeout(schedule, Math.max(0, 26 - (performance.now() - now)))
+  } else schedule()
 }
 const go = () => {
-  setDark(initDark)
-  if (initDark) { wallMat.color.copy(WALLD_C); SW.t = 1; vigA = 1; glowA = 1; wallSh = 0.34 }
-  size(); applyTint(); renderer.shadowMap.needsUpdate = true; requestAnimationFrame(frame)
+  setShelfThemeHandler(setShelfTheme)
+  if (dark) { SW.t = 1; vigA = 1; glowA = 1; wallSh = 0.34 }
+  size(); renderer.shadowMap.needsUpdate = true; wake()
 }
 Promise.all([document.fonts.load(`500 40px ${SERIF}`), document.fonts.load(`italic 40px ${SERIF}`), document.fonts.load(`20px ${MONO}`), document.fonts.load('400 40px "Instrument Serif"'), document.fonts.load('italic 40px "Instrument Serif"')]).then(go, go)
 
@@ -993,17 +1097,19 @@ const pfTick = (now) => {
       L.hg.rotation.y = -L.a
     })
   })
-  requestAnimationFrame(pfTick)
 }
-requestAnimationFrame(pfTick)
 
 /* ---------- final touch: real 3D shelf objects, lamp light, dust motes, sharper textures ---------- */
 const items = []
 try {
   const TWO = Math.PI * 2
   const find = (re) => PR.find((o) => re.test(o.tip || ''))
-  const maxA = renderer.capabilities.getMaxAnisotropy()
-  const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+  const maxA = maxAnisotropy
+  const environment = new RoomEnvironment()
+  const generator = new THREE.PMREMGenerator(renderer)
+  const env = generator.fromScene(environment, .04).texture
+  generator.dispose()
+  environment.dispose()
   const mats = [], redraw = []
   const M = (p) => { const m = new THREE.MeshStandardMaterial({ envMap: env, ...p }); m.userData.b = p.opacity === undefined ? 1 : p.opacity; mats.push(m); return m }
   const mkTex = (w, h, draw) => {
@@ -1205,16 +1311,30 @@ try {
     const faceTex = mkTex(1024, 1024, (c, n) => {
       const cx = n / 2
       const dial = c.createRadialGradient(cx,cx,0,cx,cx,cx)
-      dial.addColorStop(0,'#254944'); dial.addColorStop(1,'#081a1c')
+      dial.addColorStop(0,'#ffffff')
+      dial.addColorStop(.86,'#ffffff')
+      dial.addColorStop(1,'#dedbd3')
       c.fillStyle = dial; c.fillRect(0,0,n,n)
-      c.strokeStyle = c.fillStyle = '#ffe4a2'; c.textAlign = 'center'
+      c.strokeStyle = c.fillStyle = '#171c20'; c.textAlign = 'center'
       const numerals = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII']
-      for (let k = 0; k < 60; k++) { const an = k * TWO / 60, big = k % 5 === 0, r2 = n * (big ? 0.4 : 0.43); c.lineWidth = n * (big ? 0.008 : 0.003); c.beginPath(); c.moveTo(cx + n * 0.46 * Math.cos(an), cx + n * 0.46 * Math.sin(an)); c.lineTo(cx + r2 * Math.cos(an), cx + r2 * Math.sin(an)); c.stroke() }
-      c.font = `600 ${n * 0.08}px ${SERIF}`
+      for (let k = 0; k < 60; k++) {
+        const an = k * TWO / 60, big = k % 5 === 0, r2 = n * (big ? .4 : .43)
+        c.lineWidth = n * (big ? .013 : .006)
+        c.beginPath()
+        c.moveTo(cx + n * .46 * Math.cos(an), cx + n * .46 * Math.sin(an))
+        c.lineTo(cx + r2 * Math.cos(an), cx + r2 * Math.sin(an))
+        c.stroke()
+      }
+      c.font = `700 ${n * 0.085}px ${SERIF}`
       for (let k = 1; k <= 12; k++) { const an = k * TWO / 12 - Math.PI / 2; c.fillText(numerals[k-1], cx + n * 0.33 * Math.cos(an), cx + n * 0.33 * Math.sin(an) + n * 0.028) }
     })
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), M({ map: faceTex, roughness: 0.55, envMapIntensity: 0.3 })); face.position.z = 0.03; g.add(face)
-    const ink = M({ color: 0xffedba, roughness: 0.4, metalness: 0.3 }), red = M({ color: 0xc0392b, roughness: 0.4 })
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.49, 64), M({
+      map: faceTex, roughness: .82, envMapIntensity: .15,
+      emissiveMap: faceTex, emissive: 0xffffff, emissiveIntensity: .27
+    }))
+    face.position.z = .03
+    g.add(face)
+    const ink = M({ color: 0x10171e, roughness: .65, envMapIntensity: .12 }), red = M({ color: 0xb52619, roughness: .5 })
     const hand = (len, tail, wd, z, mt) => {
       const shape = new THREE.Shape()
       shape.moveTo(0,len)
@@ -1254,13 +1374,12 @@ try {
       g.scale.multiplyScalar(.83)
       hh.rotation.z = -(s / 43200) * TWO; mh.rotation.z = -((s / 60) % 60) / 60 * TWO
       sh.rotation.z = -(Math.floor(sc) + eb(Math.min(1, (sc % 1) / 0.2))) * TWO / 60
-      ink.emissive.setHex(0xffe6a8); ink.emissiveIntensity = (typeof dark !== 'undefined' && dark) ? 0.55 : 0
       g.rotation.set(0, 0, 0)
     } }
   }
 
   const add = (src, build, wall) => { if (!src) return; const it = build(); it.src = src; it.wall = wall; it.hv = 0; it.g.visible = false; scene.add(it.g); src.m.material.visible = false; src.iv = 0; items.push(it) }
-  add(musicProp, () => gramophone(M, mkTex, reduce, cabinet), false)
+  if (hasRecords) add(musicProp, () => gramophone(M, mkTex, reduce, cabinet), false)
   add(find(/About me/), plant, false)
   add(find(/RRR|1st place/), trophy, false)
   add(find(/Chai/), mug, false)
@@ -1299,7 +1418,7 @@ try {
     const lampOk = typeof LAMP !== 'undefined' && LAMP && LAMP.m
     if (lampOk) {
       const lp = LAMP.m.position
-      light.position.set(lp.x + 0.22, lp.y + 0.35, lp.z + 0.9); light.intensity = gl * fade * 9
+      light.position.set(lp.x + 0.22, lp.y + 0.35, lp.z + 0.9); light.intensity = gl * fade * 5
       motes.position.set(lp.x - 1.2, 0, lp.z)
     }
     const mOn = lampOk && gl * fade > 0.01 && aspect > 1.1 && !quick
@@ -1316,9 +1435,6 @@ try {
     rr(s, c)
   }
 
-  /* ----- sharper textures everywhere ----- */
-  const sharpen = () => scene.traverse((o) => { if (!o.material) return; [].concat(o.material).forEach((mt) => { const t = mt.map; if (t && t.anisotropy < maxA) { t.anisotropy = maxA; t.needsUpdate = true } }) })
-  sharpen(); setTimeout(sharpen, 1500)
 } catch (e) {
   console.warn('final touch skipped', e)
   items.forEach((it) => { it.src.m.material.visible = true; it.g.visible = false })

@@ -36,7 +36,6 @@ import './covers.js'
 
 import './motion.css'
 
-import './reveal.js'
 
 import './polish.js'
 

@@ -1,4 +1,4 @@
-import { mockRecords } from './mock-records.mjs'
+import { mockRecords, withTestPlaylist } from './mock-records.mjs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -59,6 +59,7 @@ async function layout(state) {
 }
 const key = k => page.keyboard.press(k)
 try {
+  await withTestPlaylist(page)
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('#tabs .on')
   await page.addScriptTag({path:createRequire(import.meta.url).resolve('axe-core/axe.min.js')})

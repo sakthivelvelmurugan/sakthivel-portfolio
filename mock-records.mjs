@@ -1,21 +1,33 @@
-// Exercise the browser controls offline without loading third-party streams.
+import { playlist } from './src/playlist.js'
+
+export async function withTestPlaylist(page, files = playlist.map(track => track.file)) {
+  await page.route('**/', async route => {
+    const response = await route.fetch()
+    const html = await response.text()
+    const body = html.replace(/<meta name="portfolio-records"[^>]*>/, '<meta name="portfolio-records" content="' + files.join(',') + '">')
+    await route.fulfill({ response, body })
+  })
+}
+
+// Control the playback clock for deterministic pause, cutoff and stale-event tests.
 export async function mockRecords(page) {
-  await page.route('https://w.soundcloud.com/**',route=>route.fulfill({contentType:'text/html',body:'<html></html>'}))
-  await page.evaluate(()=>{
-    const Widget = () => {
-      const handlers = {}
-      let position = 0
-      globalThis.progress = ms => {
-        position = ms
-        handlers.progress?.({ currentPosition: ms })
+  await page.evaluate(() => {
+    globalThis.Audio = class {
+      paused = true
+      currentTime = 0
+      set volume(value) { globalThis.level = Math.round(value * 100) }
+      async play() {
+        this.paused = false
+        globalThis.recordSource = this.src
+        globalThis.progress = ms => {
+          this.currentTime = ms / 1000
+          this.ontimeupdate()
+        }
+        this.onplaying()
       }
-      return {
-        bind(event,fn) { handlers[event] = fn; if(event==='ready') queueMicrotask(fn) },
-        getPosition(callback) { callback(position) },
-        play() { handlers.play() }, pause() { handlers.pause() }, setVolume(v) { globalThis.level = v }
-      }
+      pause() { this.paused = true }
+      removeAttribute() {}
+      load() {}
     }
-    Widget.Events = {READY:'ready', PLAY:'play', PLAY_PROGRESS:'progress', PAUSE:'pause', FINISH:'end',ERROR:'error'}
-    globalThis.SC = {Widget}
   })
 }

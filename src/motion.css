@@ -1,3 +1,25 @@
 body #panel, body .marquee, body #flip { transition: none; }
-body #panel { transform-origin: left center; }
-body:not(.open) { transition-duration: 0.55s; }
+body:not(.open) { transition-duration: .32s; }
+
+/* Animate the reading surface independently of the 3D frame rate. */
+@media (prefers-reduced-motion:no-preference) {
+  body.open #panel.show { animation:unfold .38s var(--ease) .1s backwards; }
+  body.open #flip, dialog[open] { animation:rise .24s var(--ease); }
+  #panel.show #pg:not(:has(article)), #panel.show article:not([hidden]),
+  #panel.show #summary:not([hidden]), #quick #cv-projects article:not([hidden]) {
+    animation:turn-in .28s var(--ease);
+  }
+  #panel.show .head { animation:rise .25s var(--ease); }
+  @media (max-width:850px), (orientation:portrait), (max-height:540px) {
+    body.open #panel.show { animation:rise .28s var(--ease); }
+  }
+}
+@keyframes unfold {
+  from { opacity:0; transform:translate3d(26px,0,0) scale(.985); }
+}
+@keyframes rise {
+  from { opacity:0; transform:translateY(10px); }
+}
+@keyframes turn-in {
+  from { opacity:.45; transform:translateX(var(--turn,16px)); }
+}

@@ -19,9 +19,35 @@
   <button id="keyboard" aria-pressed="true">Single-key shortcuts on</button>
   <h1 class="sr-only">Sakthivel V, full-stack developer</h1>
   <div class="signature"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M16 9Q10 5 2 6v18q8-1 14 3 6-4 14-3V6q-8-1-14 3v18M5 3q7 0 11 4 4-4 11-4"/></svg><b>Sakthivel V</b><span>Available for work</span></div>
-  <nav aria-label="Portfolio controls"><button id="sound" class="btn" aria-pressed="false">Effects off</button><button class="btn" id="dm" aria-pressed="false">Dark</button><button class="btn" id="qv">Quick view</button><button id="record-switch" class="btn" aria-label="Gramophone controls" title="Gramophone controls" aria-controls="record-controls" aria-expanded="false" hidden>
-    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V6l11-2v11.5M9 10l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.4" fill="currentColor"/></svg>
-  </button><a class="btn solid" href="/Sakthivel_Resume.pdf" download>Resume &darr;</a></nav>
+  <nav aria-label="Portfolio controls">
+    <div class="tools" role="group" aria-label="Sound and appearance">
+      <button id="sound" aria-label="Sound effects" aria-pressed="false" title="Turn on sound effects">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path class="off" d="m16 10 5 5m0-5-5 5"/>
+          <path class="on" d="M16 9a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/>
+        </svg>
+      </button>
+      <button id="dm" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="off" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
+          <g class="on"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+        </svg>
+      </button>
+      <button id="record-switch" aria-label="Gramophone controls" title="Gramophone controls" aria-controls="record-controls" aria-expanded="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l11-2v11.5M9 10l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.4" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <button id="qv" class="header-action" aria-controls="quick">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16m5-16v16m5-14v14m4-15 4 15"/></svg>
+      <span>Quick view</span>
+    </button>
+    <a class="header-action resume" href="/Sakthivel_Resume.pdf" download aria-label="Download resume (PDF)">
+      Resume
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+    </a>
+  </nav>
 </header>
 <main>
 <button id="gramophone" type="button" aria-label="Play gramophone" aria-controls="record-controls" aria-describedby="record-help" aria-keyshortcuts="ArrowLeft ArrowRight" hidden>
@@ -29,6 +55,7 @@
 </button>
 <span class="sr-only" id="record-help">Click to play or pause. Use the left and right arrows to change records.</span>
 <div id="record-controls" role="group" aria-label="Gramophone controls" hidden>
+  <div class="record-heading" aria-hidden="true"><span>Gramophone</span><span class="record-number"></span></div>
   <div class="plate" role="status" aria-atomic="true"><span></span></div>
   <div class="record-keys">
     <button type="button" id="record-prev" aria-label="Previous track" title="Previous track">
@@ -46,11 +73,14 @@
     <input id="record-volume" aria-label="Music volume" type="range" min="0" max="100" value="32">
   </div>
 </div>
-<div class="stream" aria-hidden="true" inert></div>
 <div id="app" aria-hidden="true"></div>
 <div class="sub"><button id="back" hidden>&larr; Back to shelf</button></div>
 <div class="mast"><div aria-hidden="true">Full-stack developer</div><strong aria-hidden="true">Sakthivel <em>V</em></strong><small>I build developer tools, train ML models and compete in coding contests.</small></div>
-<div class="pills" id="pills"><button id="prev" aria-label="Previous book">&larr;</button><button class="solid" id="ob">Open About</button><button id="next" aria-label="Next book">&rarr;</button></div>
+<div class="pills" id="pills">
+  <button id="prev" aria-label="Previous book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+  <button class="solid" id="ob">Open About</button>
+  <button id="next" aria-label="Next book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+</div>
 <div id="flip"><button class="btn" id="fp" aria-label="Previous page">&larr;</button><button id="fl" title="Enlarge page" aria-haspopup="dialog"></button><button class="btn" id="fn" aria-label="Next page">&rarr;</button></div>
 <dialog id="read" aria-labelledby="pageTitle"></dialog>
 <dialog id="viewer" aria-labelledby="albumTitle">

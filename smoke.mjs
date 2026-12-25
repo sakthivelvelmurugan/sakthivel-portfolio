@@ -1,4 +1,5 @@
-import { mockRecords } from './mock-records.mjs'
+import { mockRecords, withTestPlaylist } from './mock-records.mjs'
+import { playlist } from './src/playlist.js'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -10,8 +11,44 @@ mkdirSync('qa', { recursive:true })
 const errors = []
 try {
   const url = server.resolvedUrls.local[0]
+  const actual = await browser.newPage({ reducedMotion:'reduce' })
+  actual.on('pageerror', error => errors.push(error.message))
+  const requested = new Set()
+  actual.on('request', request => {
+    if (request.resourceType() === 'media') requested.add(request.url())
+  })
+  await actual.goto(url)
+  await actual.waitForSelector('#tabs .on, #quick section')
+  assert.equal(requested.size, 0)
+  const manifest = await actual.locator('meta[name="portfolio-records"]').getAttribute('content')
+  if (manifest) {
+    const tracks = playlist.filter(track => manifest.split(',').includes(track.file))
+    await actual.locator('#gramophone:visible, #record-switch:visible').first().click()
+    if (await actual.isVisible('#record-switch')) await actual.click('#record-play')
+    for (const [index, track] of tracks.entries()) {
+      if (index) await actual.click('#record-next')
+      // The native playing event drives the Pause state only after decoding starts.
+      await actual.waitForSelector('#record-play[aria-label="Pause"]')
+      assert.equal(await actual.textContent('#record-controls .plate span'), track.name)
+      assert(requested.has(url + 'music/' + track.file))
+      console.log('Local playback passed', track.file)
+    }
+    assert.equal(requested.size, tracks.length)
+    await actual.click('#record-play')
+    await actual.waitForSelector('#record-play[aria-label="Play"]')
+  } else {
+    const visible = actual.locator('#gramophone:visible,#record-switch:visible,#record-controls:visible')
+    assert.equal(await visible.count(), 0)
+    await actual.setViewportSize({ width:390, height:844 })
+    if (await actual.isVisible('#qv')) await actual.click('#qv')
+    await actual.waitForSelector('#quick section')
+    assert.equal(await visible.count(), 0)
+    assert.equal(requested.size, 0)
+    console.log('Empty local playlist passed')
+  }
+  await actual.close()
   for (const mode of ['none', 'webgl1', 'webgl2']) {
-    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
+    const page = await browser.newPage({ colorScheme:'light', reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } })
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
       if (message.type() === 'error') errors.push(message.text())
@@ -25,6 +62,7 @@ try {
         }
       }, mode)
     }
+    await withTestPlaylist(page)
     await page.goto(url)
     const player = page.locator('#gramophone')
     const controls = page.locator('#record-controls')
@@ -59,14 +97,13 @@ try {
       assert.equal(await level(), 32)
       await player.press('ArrowRight')
       assert.match(await title.innerText(), /Golden Brown/)
-      const source = new URL(await page.locator('.stream iframe').getAttribute('src'))
-      assert.equal(source.searchParams.get('url'), 'https://api.soundcloud.com/tracks/2457758025')
+      assert.equal(await page.evaluate(() => window.recordSource), '/music/golden-brown.mp3')
       assert.equal(await level(), 32)
       await page.evaluate(() => window.progress(59_950))
       await page.waitForTimeout(100)
       assert.match(await title.innerText(), /Golden Brown/)
       await click('#record-play')
-      await page.evaluate(() => window.progress(60_000))
+      await page.evaluate(() => window.progress(59_999))
       assert.match(await title.innerText(), /Golden Brown/)
       await click('#record-play')
       await page.evaluate(() => {
@@ -165,7 +202,39 @@ try {
       await click('#qv')
     }
     await page.waitForSelector('#quick section')
+    const checkTheme = async dark => {
+      assert.equal(await page.locator('body').evaluate(el => el.classList.contains('dark')), dark)
+      assert.equal(await page.getAttribute('#dm', 'aria-pressed'), String(dark))
+      assert.equal(await page.getAttribute('#dm', 'title'), dark ? 'Switch to light mode' : 'Switch to dark mode')
+      assert.equal(await page.getAttribute('meta[name="theme-color"]','content'), dark ? '#1d2029' : '#f7f3e8')
+    }
+    if (mode === 'webgl2') {
+      await checkTheme(true)
+      await page.keyboard.press('d')
+      await checkTheme(false)
+      await page.click('#qv')
+      assert.equal(await page.locator('body.dark').count(), 0)
+      await page.click('#qv')
+    } else {
+      await page.emulateMedia({colorScheme:'dark'})
+      await page.waitForSelector('body.dark')
+      assert.equal(await page.evaluate(() => localStorage.getItem('theme')), null)
+      await checkTheme(true)
+      await page.click('#dm')
+      await page.reload()
+      await page.waitForSelector('#cv-about')
+    }
+    await checkTheme(false)
+    await page.click('#dm')
+    await checkTheme(true)
     assert.equal(await count('#quick section'), 9)
+    assert.equal(await count('#quick section:visible'), 1)
+    await page.click('#cv-about [data-project="1"]')
+    assert.equal(await page.textContent('#quick article:not([hidden]) .hero'), 'CommentBox')
+    await page.click('#quick article:not([hidden]) [data-p="0"]')
+    assert.equal(await page.textContent('#quick article:not([hidden]) .hero'), 'RepoDNA')
+    await page.click('#quick [data-step="1"]')
+    assert(await page.isVisible('#cv-skills'))
     assert.equal(await count('#cv-competitive .score > div'), 3)
     assert.match(await page.innerText('#cv-competitive'), /1814/)
     assert.doesNotMatch(await page.innerText('#cv-arena'), /LeetCode|CodeChef|Codeforces|rated contests/)
@@ -202,12 +271,19 @@ try {
     assert(await page.locator('#quick .tech-mark').count() > 20)
     await page.locator('#quick .tech-mark').evaluateAll(imgs => Promise.all(imgs.map(i => i.decode())))
     if (mode === 'none') {
-      await page.route('https://w.soundcloud.com/**', route => route.fulfill({body:'',contentType:'application/javascript'}))
+      const attempts = []
+      await page.route('**/music/*.mp3', route => {
+        attempts.push(route.request().url())
+        return route.fulfill({ body:'invalid', contentType:'audio/mpeg' })
+      })
       await toolbar.click()
       assert.equal(await count('iframe'), 0)
       await page.click('#record-play')
-      await page.waitForFunction(() => document.querySelector('#record-controls .plate').textContent.includes('Unavailable'))
-      assert.match(await player.getAttribute('aria-label'), /^Play gramophone/)
+      await toolbar.waitFor({state:'hidden'})
+      assert(!await controls.isVisible())
+      assert.equal(new Set(attempts).size, 3)
+      assert.equal(attempts.length, 3)
+      assert(!await player.isVisible())
     }
     await page.close()
     console.log(mode, 'passed')

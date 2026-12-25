@@ -1,0 +1,70 @@
+.top, #pills, #quick {
+  --rim:color-mix(in srgb,var(--ink) 19%, transparent);
+  --surface:rgba(255,251,240,.46);
+  --hover:color-mix(in srgb,var(--ink) 12%, transparent);
+  --action:#213f35;
+  --action-text:#fff9e9;
+}
+:is(.dark,.open) .top, .dark #pills, .dark #quick {
+  --surface:rgba(255,247,219,.065);
+  --action:#f4e9d3;
+  --action-text:#24252b;
+}
+html body .top nav {
+  --height:40px;
+  gap:10px;
+  width:auto;
+  font:600 12px/1 var(--mono);
+  white-space:nowrap;
+}
+.top nav svg, #pills svg {
+  width:18px; height:18px; flex:none;
+  stroke:currentColor; fill:none; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.tools, .header-action {
+  display:inline-flex; align-items:center; justify-content:center;
+  height:var(--height);
+  border:1px solid var(--rim); border-radius:99px;
+  background:var(--surface);
+}
+.tools { padding:0 2px; }
+.tools button {
+  display:grid; place-items:center; border-radius:50%; padding:0;
+  width:calc(var(--height) - 4px); height:calc(var(--height) - 4px);
+}
+.tools #sound { min-width:0; }
+.tools [aria-pressed=false] .on, .tools [aria-pressed=true] .off,
+body:not(.qv) #qv svg:nth-child(2), .qv #qv svg:first-child { display:none; }
+.tools [aria-expanded=true], .tools #sound[aria-pressed=true] { background:var(--hover); }
+.header-action { padding:0 16px; gap:8px; }
+.top .header-action svg { width:16px; height:16px; stroke-width:2; }
+.top .resume, #pills #ob {
+  background:var(--action); color:var(--action-text); border-color:transparent;
+}
+.top .resume { box-shadow:0 2px 5px #140f091a; }
+#pills button { display:inline-grid; place-items:center; border:1px solid var(--rim); }
+#pills svg { width:19px; height:19px; }
+@media (hover:hover) {
+  .tools button:hover, #qv:hover { background:var(--hover); }
+  .top .resume:hover { box-shadow:0 3px 10px #140f0933; transform:translateY(-1px); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .top nav :is(button,a) { transition:transform .16s,background-color .18s,box-shadow .18s; }
+  .top nav :is(button,a):active { transform:scale(.96); }
+}
+@media (max-width:680px), (max-height:540px) {
+  html body .top .signature { display:none; }
+  html body .top nav { gap:6px; font-size:11px; margin-inline:auto; }
+  html body.open .top nav { margin-inline: auto 0; }
+  .header-action { padding:0 11px; gap:6px; }
+}
+@media (max-width:370px) {
+  html body .top nav { --height:38px; gap:5px; }
+  .header-action { padding:0 9px; }
+  .top #qv svg { display:none; }
+}
+@media (max-width:340px) {
+  .top .resume svg { display:none; }
+  .header-action { padding:0 7px; }
+}

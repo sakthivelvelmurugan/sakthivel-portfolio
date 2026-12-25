@@ -38,7 +38,7 @@ PROJECTS.forEach((project, i) => {
   project.caption = caption
 })
 
-html.projects = () => PROJECTS.map((p, i) => `<article>
+html.projects = (single = false) => PROJECTS.map((p, i) => `<article${single && i ? ' hidden' : ''}>
   <div class="pnav">${PROJECTS.map((q, j) => `<button data-p="${j}" aria-current="${i === j}">${q.name}</button>`).join('')}</div>
   <header class="banner" style="--pc:${p.color}"><small>${p.tag} | ${p.date}</small><p class="hero">${p.name}</p><p>${p.summary}</p></header>
   <div class="row project-links"><a class="btn solid" href="${REPO}${p.repo}" target="_blank" rel="noreferrer">${mark("GitHub")}View on GitHub</a>${p.demo ? '<a class="btn" href="'+p.demo+'" target="_blank" rel="noreferrer">Live demo &#8599;</a>' : ''}</div>

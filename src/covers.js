@@ -41,12 +41,12 @@ html.competitive = () => `
 `
 
 const panel = document.querySelector('#panel')
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 const draw = (c, t) => {
   const g = c.getContext('2d')
   g.save()
-  g.scale(1.5, 1.5); g.translate(0, -36)
+  g.scale(c.width / 512, c.width / 512); g.translate(0, -36)
   window.__scenes[+c.dataset.i](g, 512, 768, t)
   g.restore()
 }
@@ -75,19 +75,35 @@ const decorate = () => {
     c.dataset.i = i
     c.setAttribute('aria-hidden', 'true')
     b.prepend(c)
-    draw(c, performance.now() / 1000)
   })
 }
 
 if (panel) {
-  new MutationObserver(decorate).observe(panel, { childList: true })
-  let last = 0
-  const tick = (now) => {
-    if (!still && now - last > 100 && panel.classList.contains('show')) {
-      last = now
-      panel.querySelectorAll('canvas.art').forEach((c) => { if (c.offsetParent) draw(c, now / 1000) })
-    }
-    requestAnimationFrame(tick)
+  const visible = new Set()
+  let timer
+  function refresh() {
+    clearTimeout(timer)
+    if (document.hidden || !panel.classList.contains('show') || !visible.size) return
+    const t = performance.now() / 1000
+    for (const c of visible) draw(c, t)
+    if (!still.matches) timer = setTimeout(refresh, 125)
   }
-  requestAnimationFrame(tick)
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && entry.target.isConnected) visible.add(entry.target)
+      else visible.delete(entry.target)
+    }
+    refresh()
+  }, { root:panel })
+  new MutationObserver(records => {
+    if (records.some(r => r.type === 'childList')) {
+      observer.disconnect()
+      visible.clear()
+      decorate()
+      panel.querySelectorAll('canvas.art').forEach(c => observer.observe(c))
+    }
+    refresh()
+  }).observe(panel, {childList:true, attributes:true, attributeFilter:['class']})
+  document.addEventListener('visibilitychange', refresh)
+  still.addEventListener('change', refresh)
 }

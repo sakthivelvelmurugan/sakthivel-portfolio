@@ -20,9 +20,11 @@ const sync = () => {
   const t = BOOKS[i].title
   mark.textContent = t
   stage.style.setProperty('--n', t.length)
-  mark.classList.remove('in')
-  void mark.offsetWidth
-  mark.classList.add('in')
+  if (document.body.classList.contains('open') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    mark.getAnimations().forEach(animation => animation.cancel())
+    mark.animate([{opacity:0, transform:'translateX(-2vw)'}, {opacity:1, transform:'none'}],
+      {duration:420, easing:'cubic-bezier(.2,.8,.2,1)'})
+  }
 }
 if (tabs) {
   new MutationObserver(sync).observe(tabs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })

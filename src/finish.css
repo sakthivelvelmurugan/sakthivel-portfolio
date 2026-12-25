@@ -10,10 +10,10 @@ p, li, small { text-wrap: pretty; }
 /* entrance: the canvas and the interface fade in once the scene is ready */
 @keyframes f-in { from { opacity: 0; } }
 @keyframes f-down { from { opacity: 0; transform: translateY(-14px); } }
-#app canvas { animation: f-in 1.2s ease both; }
-.top { animation: f-down .8s var(--ease) .15s both; }
-.sub { animation: f-down .8s var(--ease) .3s both; }
-#tabs, .pills { animation: f-in .9s ease .5s both; }
+#app canvas { animation: f-in .45s ease both; }
+.top { animation: f-down .42s var(--ease) both; }
+.sub { animation: f-down .25s var(--ease) both; }
+#tabs, .pills { animation: f-in .32s ease both; }
 
 /* focus rings grow in instead of snapping */
 :focus-visible { transition: outline-offset .2s var(--ease); outline-offset: 4px; }

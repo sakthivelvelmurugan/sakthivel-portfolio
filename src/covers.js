@@ -80,13 +80,15 @@ const decorate = () => {
 
 if (panel) {
   const visible = new Set()
-  let timer
-  function refresh() {
-    clearTimeout(timer)
+  let frame, lastDraw = 0
+  function refresh(now = performance.now()) {
+    cancelAnimationFrame(frame)
     if (document.hidden || !panel.classList.contains('show') || !visible.size) return
-    const t = performance.now() / 1000
-    for (const c of visible) draw(c, t)
-    if (!still.matches) timer = setTimeout(refresh, 125)
+    if (still.matches || now - lastDraw >= 32) {
+      for (const c of visible) draw(c, now / 1000)
+      lastDraw = now
+    }
+    if (!still.matches) frame = requestAnimationFrame(refresh)
   }
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -104,6 +106,6 @@ if (panel) {
     }
     refresh()
   }).observe(panel, {childList:true, attributes:true, attributeFilter:['class']})
-  document.addEventListener('visibilitychange', refresh)
-  still.addEventListener('change', refresh)
+  document.addEventListener('visibilitychange', () => refresh())
+  still.addEventListener('change', () => refresh())
 }

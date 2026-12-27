@@ -2,14 +2,28 @@ import { cabinet, hasRecords, placePlayer } from './music.js'
 import { gramophone } from './gramophone.js'
 import { quickView } from './quick.js'
 import { setShelfThemeHandler, syncThemeColor, toggleTheme } from './theme.js'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { loadFinishes, roomProbe } from './finishes.js'
+import { casework, contactShadows, plasterWall, shelfRenderer } from './room.js'
+import { bankersLamp } from './lamp.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as THREE from 'three'
 import { BOOKS, html, certificates, certificateLink, platforms, logoPath } from './data.js'
 import { pages, printPage, enlarge } from './pages.js'
 import { play } from './sound.js'
 
-export function init(canvas, context) {
+export async function init(canvas, context) {
+// Stamp the books only after fonts have settled, loading textures in parallel.
+const [finishes] = await Promise.all([
+  loadFinishes(),
+  Promise.allSettled([
+    document.fonts.load('600 40px "Fraunces Variable"'),
+    document.fonts.load('italic 40px "Fraunces Variable"'),
+    document.fonts.load('600 30px "JetBrains Mono Variable"'),
+    document.fonts.load('40px "Instrument Serif"'),
+    document.fonts.load('italic 40px "Instrument Serif"')
+  ])
+])
+const compactGPU = matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4
 const $ = (s) => document.querySelector(s)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let reduce = motion.matches
@@ -22,10 +36,11 @@ const spin = { x: 0, y: 0, tx: 0, ty: 0 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 /* ---------- renderer: capped resolution, cheap shadows that only refresh when something moves ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true, powerPreference: 'high-performance' })
+const renderer = new THREE.WebGLRenderer({ canvas, context, alpha:true })
+renderer.toneMapping = THREE.ACESFilmicToneMapping
 const maxBuffer = context.getParameter(context.MAX_RENDERBUFFER_SIZE)
 const maxViewport = context.getParameter(context.MAX_VIEWPORT_DIMS)
-const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+const maxAnisotropy = Math.min(compactGPU ? 2 : 4, renderer.capabilities.getMaxAnisotropy())
 let uiScale = 1
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -33,20 +48,24 @@ renderer.shadowMap.autoUpdate = false
 $('#app').appendChild(renderer.domElement)
 const scene = new THREE.Scene()
 const cam = new THREE.PerspectiveCamera(26, 1, 6, 120)
-const amb = new THREE.AmbientLight(0xffffff, 0.95); scene.add(amb)
-const sun = new THREE.DirectionalLight(0xffffff, 1.7)
+const skylight = new THREE.HemisphereLight(0xfff5e5,0xc39977,1.85)
+const sun = new THREE.DirectionalLight(0xffdfad,2.25)
 sun.castShadow = true
-sun.shadow.mapSize.set(1024, 1024)
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 7, bottom: -7, near: 1, far: 30 })
-sun.shadow.bias = -0.0005
-scene.add(sun, sun.target)
-const wall = new THREE.Mesh(new THREE.PlaneGeometry(160, 40), new THREE.ShadowMaterial({ opacity: 0.16, transparent: true }))
-wall.position.z = -D - 0.25
-wall.position.y = 17
+sun.shadow.mapSize.set(compactGPU ? 512 : 1024, compactGPU ? 256 : 512)
+Object.assign(sun.shadow.camera, { left:-10, right:10, top:5, bottom:-5, near:1, far:32 })
+sun.shadow.bias = -.00045
+sun.shadow.normalBias = .018
+scene.add(sun,sun.target,skylight)
+sun.layers.enable(1)
+skylight.layers.enable(1)
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(25,3.5),new THREE.ShadowMaterial({color:0x251407,opacity:.2,depthWrite:false}))
+// Stop the projected shadows at the ledge. Its underside has its own soft penumbra.
+wall.position.set(0,.25,-2.38)
 wall.receiveShadow = true
 scene.add(wall)
-const ledge = new THREE.Mesh(new THREE.BoxGeometry(160, 0.14, 2.6), new THREE.MeshStandardMaterial({ color: 0xe0e0d6, roughness: 0.9 }))
-ledge.position.set(0, -1.57, -1.1); ledge.receiveShadow = true; scene.add(ledge)
+const furniture = casework(scene, finishes)
+const { ledge } = furniture
+const footprint = contactShadows(scene)
 
 const tex = (w, h, draw, q = 2) => {
   const c = document.createElement('canvas'); c.width = Math.round(w * q); c.height = Math.round(h * q)
@@ -59,6 +78,7 @@ const tex = (w, h, draw, q = 2) => {
     q = scale
     c.width = Math.round(w * scale)
     c.height = Math.round(h * scale)
+    if (!scale) return
     g.scale(scale, scale)
     draw(g, w, h)
     t.needsUpdate = true
@@ -223,24 +243,74 @@ const SCENES = [
     g.save(); g.translate(px, py); g.rotate(a); g.fillStyle = '#f4efe2'; g.beginPath(); g.moveTo(36, 0); g.lineTo(-26, -20); g.lineTo(-10, 0); g.closePath(); g.fill(); g.fillStyle = '#bdb6a4'; g.beginPath(); g.moveTo(36, 0); g.lineTo(-26, 20); g.lineTo(-10, 0); g.closePath(); g.fill(); g.restore()
   },
 ]
-const grain = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 768; const g = c.getContext('2d'); for (let k = 0; k < 3000; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; g.fillRect(Math.random() * 512, Math.random() * 768, 1.4, 1.4) } return c })()
-const cover = (b, i) => tex(512, 768, (g, w, h) => {
-  SCENES[i](g, w, h, TM)
-  g.fillStyle = lin(g, h * .47, h * .89, 'rgba(6,12,18,0)', 'rgba(6,12,18,.93)')
-  g.fillRect(0, 0, w, h)
-  g.globalAlpha = .5; g.drawImage(grain, 0, 0, w, h); g.globalAlpha = 1
+// The print can animate while the tooling and embossed lettering stay put.
+const gilt = (g,w,h) => {
+  const gradient = g.createLinearGradient(0,0,w,h)
+  ;['#bf8439','#ffe5a1','#c7914b','#fff1ba','#ad7439'].forEach((color,i)=>gradient.addColorStop(i/4,color))
+  return gradient
+}
+const tooling = (g,w,h,b,i,mask = false) => {
+  g.save()
+  const gold = mask ? '#fff' : gilt(g,w,h)
+  g.strokeStyle = gold
+  g.lineWidth = 2.2
+  g.strokeRect(23,16,w-39,h-32)
+  for (const x of [23,w-16]) for (const y of [16,h-16]) {
+    g.save()
+    g.translate(x,y)
+    g.rotate(Math.PI/4)
+    g.fillStyle = gold
+    g.fillRect(-4,-4,8,8)
+    g.restore()
+  }
+  g.fillStyle = mask ? '#666' : 'rgba(12,15,17,.85)'
+  g.fillRect(40,35,75,46)
+  g.lineWidth = 1.8
+  g.strokeRect(40,35,75,46)
+  g.font = '600 28px ' + MONO
+  g.fillStyle = gold
+  g.fillText(String(i+1).padStart(2,'0'),60,68)
+  if (!mask) {
+    g.shadowColor = 'rgba(0,0,0,.85)'
+    g.shadowOffsetY = 2
+    g.shadowBlur = 3
+  }
   g.textAlign = 'left'
   g.fillStyle = '#fffbee'
   const lines = b.id === 'competitive' ? b.title.split(' ') : [b.title]
   g.font = '600 76px ' + SERIF
-  const size = Math.min(76, 76 * (w - 62) / Math.max(...lines.map(line => g.measureText(line).width)))
+  const size = Math.min(76, 76 * (w - 76) / Math.max(...lines.map(line => g.measureText(line).width)))
   g.font = '600 ' + size + 'px ' + SERIF
-  lines.forEach((line, j) => g.fillText(line, 31, h - 58 - (lines.length - 1 - j) * size * 1.1))
-  g.fillStyle = 'rgba(10,16,21,.78)'
-  g.fillRect(28, 28, 88, 48)
-  g.font = '600 28px ' + MONO
-  g.fillStyle = '#fffbee'
-  g.fillText(String(i+1).padStart(2,'0'), 55, 62)
+  lines.forEach((line, j) => g.fillText(line, 36, h - 58 - (lines.length - 1 - j) * size * 1.1))
+  g.restore()
+}
+// Reuse the foil, edge highlights and lettering while the illustration moves.
+// Only the selected cover needs a separate overlay canvas.
+const overlay = document.createElement('canvas')
+let stamped = -1
+function stampCover(g,w,h,b,i) {
+  g.fillStyle = lin(g, h*.47, h*.91, 'rgba(4,9,15,0)', 'rgba(6,11,16,.94)')
+  g.fillRect(0,0,w,h)
+  const edge = g.createLinearGradient(0,0,w,0)
+  for (const [pos,shade] of [[0,'#ffffff21'],[.016,'#09020088'],[.028,'#fff3cc33'],[.057,'#0000'],[.94,'#0000'],[1,'#0006']]) edge.addColorStop(pos,shade)
+  g.fillStyle = edge
+  g.fillRect(0,0,w,h)
+  tooling(g,w,h,b,i)
+}
+const cover = (b, i) => tex(512, 768, (g, w, h) => {
+  g.save()
+  SCENES[i](g, w, h, TM)
+  finishes.grain(g,w,h)
+  if (stamped !== i || overlay.width !== g.canvas.width) {
+    overlay.width = g.canvas.width
+    overlay.height = g.canvas.height
+    const ink = overlay.getContext('2d')
+    ink.setTransform(g.getTransform())
+    stampCover(ink,w,h,b,i)
+    stamped = i
+  }
+  g.drawImage(overlay,0,0,w,h)
+  g.restore()
 }, 1)
 const vt = (g, t, x, y, font, fill) => { g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.font = font; g.fillStyle = fill; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(t, 0, 0, 515); g.restore() }
 const SPINE = [
@@ -259,10 +329,24 @@ const SPINE = [
   (g, w, h, L, b) => { const F = foil(g, 'gold', w, h, 0.9); g.strokeStyle = g.fillStyle = F; g.lineWidth = 2; circ(g, w / 2, h * 0.88, w * 0.3); circ(g, w / 2, h * 0.88, w * 0.2); star(g, w / 2, h * 0.88, w * 0.14, w * 0.06); vt(g, b.title, w / 2, h * 0.06, `650 ${w * 0.46}px ${SERIF}`, "#ffedbb") },
   (g, w, h, L, b) => { const F = foil(g, 'copper', w, h, 0.9); g.fillStyle = F; g.beginPath(); g.moveTo(w * 0.15, h * 0.9); g.lineTo(w * 0.85, h * 0.86); g.lineTo(w * 0.35, h * 0.94); g.closePath(); g.fill(); vt(g, b.title.toUpperCase(), w / 2, h * 0.06, `700 ${w * 0.59}px ${MONO}`, "#ffedbb") },
 ]
-const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
-  g.fillStyle = L.c; g.fillRect(0, 0, w, h); g.drawImage(grain, 0, 0, w, h)
+const spineStamp = (g,w,h,L,b,i,mask) => {
   SPINE[i](g, w, h, L, b)
-  for (const y of [h * 0.035, h * 0.047, h * 0.953, h * 0.965]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, y + 2, w, 1.5) }
+  const gold = mask ? '#fff' : gilt(g,w,h)
+  for (const y of [h*.029,h*.953]) {
+    g.fillStyle = mask ? '#353535' : '#0c03088f'
+    g.fillRect(0,y-2,w,13)
+    g.fillStyle = gold
+    g.fillRect(0,y,w,4)
+    g.fillRect(0,y+8,w,1.75)
+  }
+}
+const spine = (L, b, i, w, h) => tex(w, h, (g, w, h) => {
+  g.fillStyle = L.c
+  g.fillRect(0,0,w,h)
+  finishes.grain(g,w,h)
+  spineStamp(g,w,h,L,b,i,false)
+  g.fillStyle = lin(g,h*.87,h,'#0c040000','#0c040080')
+  g.fillRect(0,h*.87,w,h*.13)
   const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.32, 'rgba(255,255,255,.08)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h)
   const v = g.createLinearGradient(0, 0, w, 0); v.addColorStop(0, 'rgba(0,0,0,.38)'); v.addColorStop(0.14, 'rgba(0,0,0,0)'); v.addColorStop(0.86, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = v; g.fillRect(0, 0, w, h)
 }, 2)
@@ -300,6 +384,7 @@ const pageTex = (n, book) => {
     media.decoding = 'async'
     media.onload = () => {
       assign(media)
+      if (!texture.image.width) return
       imageRevision++
       texture.userData.draw(texture.userData.g)
       texture.needsUpdate = true
@@ -318,31 +403,41 @@ const pageTex = (n, book) => {
   }
   return texture
 }
-const mat = (map, color) => new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : color, roughness: 0.78, transparent: false })
+const mat = (map, color, surface = finishes.vellum) =>
+  new THREE.MeshStandardMaterial({ map, color:map ? 0xffffff : color, ...surface })
 const PAGE = 0xf1ede2
 const edge = tex(128, 128, (g, w, h) => {
   g.fillStyle = '#efe8d6'; g.fillRect(0, 0, w, h)
-  for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(80,60,30,${0.05 + Math.random() * 0.1})`; g.fillRect(0, y, w, 1) }
+  for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(80,60,30,${0.05 + r(y) * 0.1})`; g.fillRect(0, y, w, 1) }
 }, 1)
 const edgeMat = () => mat(edge)
 const SL = D - 0.06
+const volumes = new THREE.Group()
+scene.add(volumes)
 const books = BOOKS.map((b, i) => {
   const L = LOOK[i], t = TH[i], h = HS[i], N = pages[b.id].length - 1, g = new THREE.Group(), c = new THREE.Color(L.c)
   const sp = spine(L, b, i, Math.round(t * 250), 750), cv = cover(b, i)
-  // Keep fine lettering distinct instead of blending two adjacent mip levels.
-  sp.minFilter = cv.minFilter = THREE.LinearMipmapNearestFilter
+  // Trilinear sampling keeps type stable as a cover rolls out of view.
+  sp.minFilter = cv.minFilter = THREE.LinearMipmapLinearFilter
+  const spineRelief = finishes.binding(sp.userData.w,750,(g,w,h)=>spineStamp(g,w,h,L,b,i,true))
+  const coverRelief = finishes.binding(512,768,(g,w,h)=>tooling(g,w,h,b,i,true),.625)
   const paper = endpaper(b)
   const leaves = Array.from({length: 2*N+1}, (_,j) => pageTex(j+1,b))
-  const body = new THREE.Mesh(new RoundedBoxGeometry(t, h, D, 4, Math.min(0.05, t * 0.32)), [mat(leaves[2 * N]), mat(null, c), edgeMat(), edgeMat(), mat(sp), edgeMat()])
+  const body = new THREE.Mesh(new RoundedBoxGeometry(t, h, D, 2, .05), [mat(leaves[2 * N]), mat(null, c), edgeMat(), mat(sp,null,spineRelief), edgeMat()])
+  const faces = body.geometry.groups
+  faces[2].count += faces[3].count
+  faces.splice(3,1)
+  faces[3].materialIndex = 3
+  faces[4].materialIndex = 4
   const pivot = new THREE.Group(); pivot.position.set(t / 2 + N * 0.014 + CT / 2, 0, D / 2)
-  const plate = new THREE.Mesh(new RoundedBoxGeometry(CT, h + 0.06, D + 0.04, 3, 0.02), [mat(cv), mat(paper), mat(null, c), mat(null, c), mat(null, c), mat(null, c)])
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(CT, h + 0.06, D + 0.04, 2, 0.02), [mat(cv,null,coverRelief), mat(paper), mat(null, c)])
   // The four narrow faces have the same finish. Submit them as one draw.
   const groups = plate.geometry.groups
   groups[2].count += groups.splice(3).reduce((count, face) => count + face.count, 0)
   plate.position.set(0, 0, -(D + 0.04) / 2)
   pivot.add(plate); g.add(body, pivot)
   // A closed book needs just one solid page block behind the cover.
-  const block = new THREE.Mesh(new THREE.BoxGeometry(.014 * N + .004, h - .08, SL), edgeMat())
+  const block = new THREE.Mesh(new THREE.BoxGeometry(.014 * N + .004, h - .08, SL), mat(null,c))
   block.position.x = t / 2 + .007 * N
   g.add(block)
   const sheets = []
@@ -354,9 +449,11 @@ const books = BOOKS.map((b, i) => {
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true })
   const mats = []; g.traverse((o) => o.isMesh && mats.push(...[o.material].flat()))
-  scene.add(g)
-  return { g, pivot, block, mats, t, h, N, sheets, sp, print: [paper,...leaves], inside: [plate.material[1], body.material[0]], covT: cv, w: t + GAP, x: 0, ry: 0, z: -D / 2, f: +(i === focus) }
+  volumes.add(g)
+  return { g, pivot, block, contact:footprint(true,volumes), mats, t, h, N, sheets, sp, print: [paper,...leaves], inside: [plate.material[1], body.material[0]], covT: cv,
+    x:0, weight:+(i === focus), velocity:0, f:+(i === focus) }
 })
+volumes.traverse(part => part.layers.enable(1))
 // pages bend while turning: the free edge trails the spine, then catches up
 function bendSheet(sh, A) {
   if (Math.abs(sh.a - sh.ra) < 0.0004) return
@@ -364,7 +461,7 @@ function bendSheet(sh, A) {
   const g = sh.sm.geometry, p = g.attributes.position, b = g.userData.base
   const lag = 0.45 * Math.sin(Math.PI * clamp(sh.a, 0, 1))
   for (let i = 0; i < p.count; i++) {
-    const x0 = b[i * 3], y0 = b[i * 3 + 1], rr = -b[i * 3 + 2], th = A * sh.a * (1 - lag * (rr / SL)), c = Math.cos(th), n = Math.sin(th)
+    const x0 = b[i * 3], y0 = b[i * 3 + 1], rr = -b[i * 3 + 2], th = A * (sh.a - lag * (rr / SL) * .42), c = Math.cos(th), n = Math.sin(th)
     p.setXYZ(i, x0 * c - rr * n, y0, -x0 * n - rr * c)
   }
   p.needsUpdate = true; g.computeVertexNormals()
@@ -373,41 +470,35 @@ const SHELF_W = books.reduce((a, o) => a + o.t + GAP, 0) + D - 0.4, SHELF_C = SH
 
 /* ---------- room: wall, lamp light, switch, props ---------- */
 const PR = []
-const tip = document.createElement('div'); tip.id = 'tip'; document.body.append(tip)
+// The equivalent keyboard buttons below provide the names for the canvas targets.
+const tip = document.createElement('div')
+tip.id = 'tip'
+$('#app').append(tip)
 const prop = (o, draw, w, h, q = 1.75) => {
   const t = tex(256, Math.round((256 * h) / w), (g, a, b) => { g.clearRect(0, 0, a, b); draw(g, a, b) }, q)
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }))
-  scene.add(m); const p = Object.assign(o, { m, t, last: 0, dirty: false, hw: w / 2 }); PR.push(p); return p
+  scene.add(m)
+  const p = { ...o, m, t, dirty:false }
+  PR.push(p)
+  return p
 }
-const shade = (g, x, y, w) => { g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x, y, w, 6, 0, 0, TAU); g.fill() }
+// Simple pick planes keep small or articulated objects easy to activate.
+const objectTarget = (options,w,h) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({visible:false}))
+  scene.add(m)
+  const target = {...options,m}
+  PR.push(target)
+  return target
+}
 const lg = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i / (c.length - 1), v)); return q }
 const WALLH = ['#fff3db', '#ecc9c2', '#c9d4ea', '#ecdcae', '#d9c4de', '#c6ded1', '#bddbe0', '#e0c7b0', '#cfcfd4']
 const WALLC = WALLH.map((c) => new THREE.Color(c))
 // Keep each book's hue subdued so the light shelf text stays legible.
 const WALL_DARK = ['#403629', '#492b32', '#273754', '#443818', '#412c49', '#203e33', '#193d47', '#483020', '#34343c']
 const WALLD_C = WALL_DARK.map((c) => new THREE.Color(c))
-const wallTex = tex(1024, 1024, (g, w, h) => {
-  g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h)
-  for (let k = 0; k < 14; k++) { const x = r(k) * w, y = r(k + 30) * h, q = g.createRadialGradient(x, y, 10, x, y, 260); q.addColorStop(0, 'rgba(0,0,0,.05)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }
-  for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(${k % 2 ? '0,0,0' : '255,255,255'},${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2) }
-  g.fillStyle = lg(g, 0, 704, 0, 790, 'rgba(0,0,0,.3)', 'rgba(0,0,0,0)'); g.fillRect(0, 704, w, 86)
-  g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(0, 770, w, 14); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(0, 766, w, 4)
-  for (let k = 0; k < 4; k++) { const x = k * 256 + 28; g.fillStyle = 'rgba(0,0,0,.03)'; g.fillRect(x, 804, 200, 190); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 3; g.strokeRect(x, 804, 200, 190); g.strokeStyle = 'rgba(255,255,255,.8)'; g.strokeRect(x + 4, 808, 200, 190) }
-}, 1)
-wallTex.wrapS = THREE.MirroredRepeatWrapping; wallTex.repeat.set(12, 4); wallTex.offset.y = -1.5
-const wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: WALLC[0].clone(), transparent: false })
-const wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(96, 32), wallMat); wallMesh.position.set(3, 0, -2.4); scene.add(wallMesh)
-;[0.4, 2.6, 4.8].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 1.4), new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.6 })); b.position.set(x, -1.89, -1.5); b.castShadow = true; b.name = 'bracket'; scene.add(b) })
-
-// soft edge darkening on the wall only (room falloff), and the warm pool of light from the lamp
-const vigTex = tex(512, 8, (g, w, h) => { const q = g.createLinearGradient(0, 0, w, 0); q.addColorStop(0, 'rgba(0,0,0,.6)'); q.addColorStop(0.3, 'rgba(0,0,0,0)'); q.addColorStop(0.7, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }, 1)
-const vig = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), new THREE.MeshBasicMaterial({ map: vigTex, transparent: true, opacity: 0, depthWrite: false }))
-vig.position.set(0, 0, -2.39); vig.visible = false; scene.add(vig)
-const glowTex = tex(256, 256, (g, w, h) => { const q = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); q.addColorStop(0, 'rgba(255,208,128,1)'); q.addColorStop(0.22, 'rgba(255,184,100,.55)'); q.addColorStop(0.55, 'rgba(255,150,70,.14)'); q.addColorStop(1, 'rgba(255,140,60,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }, 1)
-glowTex.generateMipmaps = false; glowTex.minFilter = THREE.LinearFilter
-const glow = new THREE.Mesh(new THREE.PlaneGeometry(9, 6.5), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))
-glow.visible = false; scene.add(glow)
+const plaster = plasterWall(scene,finishes,SHELF_C)
+const renderShelf = shelfRenderer(renderer,scene,cam,plaster,volumes)
 
 const frameDraw = (page) => {
   const photo = new Image()
@@ -419,8 +510,19 @@ const frameDraw = (page) => {
   }
   photo.src = certificates[page][3]
   return (g, w, h) => {
-    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(7, 11, w - 6, h - 6)
-    g.fillStyle = lg(g, 0, 0, w, h, '#e0bd66', '#8f6a2a', '#edd085'); g.fillRect(0, 0, w - 6, h - 8); g.fillStyle = '#6e4f1c'; g.fillRect(10, 10, w - 26, h - 28)
+    g.save()
+    g.shadowOffsetX = 5
+    g.shadowOffsetY = 8
+    g.shadowBlur = 11
+    g.shadowColor = '#110800b0'
+    g.fillStyle = lg(g, 0, 0, w, h, '#65401e','#ebb968','#916227','#523014','#c19550')
+    g.fillRect(0, 0, w - 8, h - 10)
+    g.restore()
+    g.strokeStyle = '#edc77a'
+    g.lineWidth = 2
+    g.strokeRect(5,5,w-18,h-20)
+    g.fillStyle = '#4e2f12'
+    g.fillRect(9, 9, w - 26, h - 28)
     g.fillStyle = '#fffcf4'; g.fillRect(15,15,w-36,h-38)
     if (photo.naturalWidth) {
       const scale = Math.min((w-42)/photo.naturalWidth, (h-44)/photo.naturalHeight)
@@ -431,102 +533,17 @@ const frameDraw = (page) => {
 }
 const B0 = -1.5
 
-// The pick plane also provides an illustrated fallback for the brass player.
-const musicProp = prop({side:0, y:B0+.65, z:-.5, tip:'Gramophone', go:() => $('#gramophone').click()}, (g,w,h) => {
-  g.fillStyle='#593624'
-  g.fillRect(8,h*.67,w-16,h*.3)
-  g.fillStyle='#e5b867'
-  g.beginPath(); g.ellipse(w*.5,h*.32,w*.32,h*.27,0,0,TAU); g.fill()
-  g.fillStyle='#532a11'
-  g.beginPath(); g.arc(w*.5,h*.32,22,0,TAU); g.fill()
-  g.font='600 26px '+SERIF; g.fillStyle='#f8e5be'
-  g.fillText('Music',w*.32,h*.86)
-},1.36,1.38)
-// plant
-const plantProp = prop({ side: 0, y: B0 + 0.74, z: -0.5, iv: 90, go: () => setFocus(0), tip: 'About me' }, (g, w, h) => {
-  shade(g, w / 2, h - 8, w * 0.34)
-  for (let k = 0; k < 11; k++) {
-    const L = h * (0.34 + 0.12 * r(k + 2)), wd = w * 0.09
-    g.save(); g.translate(w / 2, h * 0.62); g.rotate((k - 5) * 0.27 + 0.05 * S(TM * 1.1 + k)); g.fillStyle = lg(g, 0, 0, 0, -L, '#1d5436', '#58a46a')
-    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-wd, -L * 0.4, -wd * 0.6, -L * 0.8, 0, -L); g.bezierCurveTo(wd * 0.6, -L * 0.8, wd, -L * 0.4, 0, 0); g.fill()
-    g.fillStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.moveTo(0, -L); g.bezierCurveTo(wd * 0.6, -L * 0.8, wd, -L * 0.4, 0, 0); g.fill()
-    g.strokeStyle = 'rgba(8,40,24,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -L * 0.92); g.stroke(); g.restore()
-  }
-  g.fillStyle = lg(g, w * 0.3, 0, w * 0.7, 0, '#8a4627', '#dc8d60', '#8a4627'); g.beginPath(); g.moveTo(w * 0.3, h * 0.71); g.lineTo(w * 0.7, h * 0.71); g.lineTo(w * 0.63, h - 12); g.lineTo(w * 0.37, h - 12); g.fill()
-  g.beginPath(); g.roundRect(w * 0.26, h * 0.62, w * 0.48, h * 0.09, 6); g.fill(); g.fillStyle = '#3b2a1f'; g.beginPath(); g.ellipse(w / 2, h * 0.625, w * 0.22, 4, 0, 0, TAU); g.fill()
-  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(w * 0.27, h * 0.7, w * 0.46, 3); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(w * 0.33, h * 0.73, 4, h * 0.2)
-  g.fillStyle = 'rgba(255,235,210,.35)'; g.fillRect(w * 0.285, h * 0.655, w * 0.43, 3); g.fillStyle = 'rgba(0,0,0,.2)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(w * (0.34 + k * 0.065), h * 0.628, 2.2, 0, TAU); g.fill() }
-}, 1, 1.45)
-// trophy
-const trophyProp = prop({ side: 0, y: B0 + 0.48, z: -0.5, iv: 90, go: () => { setFocus(4); openBook() }, tip: '1st place, RRR Contest: open Arena' }, (g, w, h) => {
-  shade(g, w / 2, h - 7, w * 0.38); const F = foil(g, 'gold', w, h, TM * 0.5); g.fillStyle = g.strokeStyle = F; g.lineWidth = w * 0.05
-  g.beginPath(); g.moveTo(w * 0.24, h * 0.1); g.lineTo(w * 0.76, h * 0.1); g.bezierCurveTo(w * 0.76, h * 0.42, w * 0.6, h * 0.5, w * 0.56, h * 0.52); g.lineTo(w * 0.44, h * 0.52); g.bezierCurveTo(w * 0.4, h * 0.5, w * 0.24, h * 0.42, w * 0.24, h * 0.1); g.fill()
-  g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(w * 0.36, h * 0.25, w * 0.03, h * 0.11, 0.12, 0, TAU); g.fill()
-  g.strokeStyle = F; g.beginPath(); g.arc(w * 0.2, h * 0.2, w * 0.1, Math.PI * 0.5, Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(w * 0.8, h * 0.2, w * 0.1, -Math.PI * 0.5, Math.PI * 0.5); g.stroke()
-  g.fillStyle = F; g.fillRect(w * 0.45, h * 0.52, w * 0.1, h * 0.12); g.beginPath(); g.ellipse(w / 2, h * 0.58, w * 0.09, h * 0.02, 0, 0, TAU); g.fill(); g.fillRect(w * 0.3, h * 0.64, w * 0.4, h * 0.06)
-  g.fillStyle = lg(g, 0, h * 0.7, 0, h * 0.86, '#4c3b2b', '#251c14'); g.fillRect(w * 0.2, h * 0.7, w * 0.6, h * 0.15); g.fillStyle = F; g.fillRect(w * 0.31, h * 0.74, w * 0.38, h * 0.07)
-  g.fillStyle = '#3a2a10'; g.font = `700 ${w * 0.075}px ${MONO}`; g.textAlign = 'center'; g.fillText('1ST', w / 2, h * 0.79)
-  g.fillStyle = 'rgba(255,240,190,.6)'; g.fillRect(w * 0.36, h * 0.825, w * 0.28, 1.5)
-  g.strokeStyle = 'rgba(60,40,10,.55)'; g.lineWidth = 1.5; circ(g, w / 2, h * 0.26, w * 0.13); g.fillStyle = '#fff3cf'; star(g, w / 2, h * 0.26, w * 0.09, w * 0.04)
-  g.fillStyle = 'rgba(255,255,255,.85)'; star(g, w * 0.7, h * 0.16, 5 + 3 * S(TM * 2.4), 1.4, 4)
-}, 0.62, 0.92)
-// mug
-const cupProp = prop({ side: 1, y: B0 + 0.38, z: -0.5, iv: 80, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Chai? Say hello' }, (g, w, h) => {
-  shade(g, w * 0.45, h - 6, w * 0.4); g.fillStyle = lg(g, 0, h - 20, 0, h - 6, '#e4dccb', '#b9b09b'); g.beginPath(); g.ellipse(w * 0.45, h - 12, w * 0.42, 7, 0, 0, TAU); g.fill()
-  g.strokeStyle = '#e9e1cf'; g.lineWidth = w * 0.08; g.beginPath(); g.arc(w * 0.78, h * 0.62, w * 0.14, -Math.PI / 2, Math.PI / 2); g.stroke()
-  g.fillStyle = lg(g, w * 0.14, 0, w * 0.76, 0, '#cbc2ae', '#f8f1e2', '#c3baa6'); g.beginPath(); g.roundRect(w * 0.14, h * 0.38, w * 0.62, h * 0.5, 12); g.fill()
-  g.fillStyle = '#c0553c'; g.fillRect(w * 0.14, h * 0.6, w * 0.62, h * 0.05); for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(w * (0.22 + k * 0.08), h * 0.74, 3, 0, TAU); g.fill() }
-  g.fillStyle = '#4a2c1a'; g.beginPath(); g.ellipse(w * 0.45, h * 0.4, w * 0.31, 6, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,230,190,.3)'; g.beginPath(); g.ellipse(w * 0.38, h * 0.395, w * 0.12, 2, 0, 0, TAU); g.fill()
-  g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(w * 0.2, h * 0.45, 4, h * 0.3)
-  g.strokeStyle = '#cfc7b4'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(w * 0.62, h - 14); g.lineTo(w * 0.94, h - 20); g.stroke(); g.fillStyle = '#cfc7b4'; g.beginPath(); g.ellipse(w * 0.96, h - 21, 5, 3, -0.2, 0, TAU); g.fill()
-  g.lineWidth = 3; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.strokeStyle = `rgba(110,100,90,${0.5 - k * 0.08})`; g.beginPath(); for (let y = h * 0.34; y > h * 0.02; y -= 5) g.lineTo(w * (0.3 + k * 0.15) + 7 * S(y * 0.09 + TM * 2.2 + k * 1.7), y); g.stroke() }
-}, 0.6, 0.72)
-// banker's lamp: brass base and column, emerald glass shade, warm light when on
-const LAMP = prop({ side: 1, y: B0 + 0.67, z: -0.5, iv: 0, go: () => setLamp(!lampOn), tip: 'Toggle the lamp' }, (g, w, h) => {
-  const cx = w / 2, on = lampOn, fl = on ? 0.95 + 0.05 * S(TM * 7.3) * S(TM * 2.9) : 0
-  shade(g, cx, h - 6, w * 0.3)
-  const sx0 = w * 0.07, sx1 = w * 0.93, sy0 = h * 0.12, sy1 = h * 0.37
-  if (on) {
-    const cone = g.createLinearGradient(0, sy1, 0, h); cone.addColorStop(0, `rgba(255,214,140,${0.5 * fl})`); cone.addColorStop(1, 'rgba(255,214,140,0)')
-    g.fillStyle = cone; g.beginPath(); g.moveTo(w * 0.14, sy1); g.lineTo(w * 0.86, sy1); g.lineTo(w * 1.02, h - 4); g.lineTo(-w * 0.02, h - 4); g.closePath(); g.fill()
-  }
-  const brass = g.createLinearGradient(w * 0.2, 0, w * 0.8, 0); brass.addColorStop(0, '#5e4318'); brass.addColorStop(0.28, '#d9b45f'); brass.addColorStop(0.5, '#f6e2a0'); brass.addColorStop(0.74, '#b98b3a'); brass.addColorStop(1, '#4f3813')
-  g.fillStyle = brass; g.beginPath(); g.moveTo(w * 0.8, h - 14); g.bezierCurveTo(w * 0.8, h - 38, w * 0.6, h - 44, w * 0.56, h - 66); g.lineTo(w * 0.44, h - 66); g.bezierCurveTo(w * 0.4, h - 44, w * 0.2, h - 38, w * 0.2, h - 14); g.ellipse(cx, h - 14, w * 0.3, 9, 0, Math.PI, 0, true); g.closePath(); g.fill()
-  g.strokeStyle = 'rgba(255,245,200,.55)'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, h - 32, w * 0.27, 6, 0, 0.15, Math.PI - 0.15); g.stroke()
-  g.strokeStyle = 'rgba(40,28,8,.45)'; g.beginPath(); g.ellipse(cx, h - 22, w * 0.29, 7, 0, 0.1, Math.PI - 0.1); g.stroke()
-  g.fillStyle = lg(g, cx - 8, 0, cx + 8, 0, '#6b4f1f', '#f3dc95', '#6b4f1f'); g.fillRect(cx - 7, sy1 + 8, 14, h - 66 - sy1 - 8)
-  for (const yy of [h * 0.5, h * 0.66]) { g.fillStyle = brass; g.beginPath(); g.ellipse(cx, yy, 12, 4.5, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(cx - 9, yy - 1, 12, 1.5) }
-  g.fillStyle = brass; g.beginPath(); g.ellipse(cx, sy1 + 8, 16, 6, 0, 0, TAU); g.fill()
-  // shade: half-cylinder of green glass
-  const glass = g.createLinearGradient(0, sy0, 0, sy1)
-  if (on) { glass.addColorStop(0, '#1d7a55'); glass.addColorStop(0.55, '#4fc392'); glass.addColorStop(1, '#bff2d2') } else { glass.addColorStop(0, '#0c3d2a'); glass.addColorStop(0.55, '#176a48'); glass.addColorStop(1, '#2f9a6c') }
-  g.fillStyle = glass; g.beginPath(); g.moveTo(sx0, sy1); g.lineTo(sx0, sy0 + 26); g.quadraticCurveTo(sx0, sy0, sx0 + 34, sy0); g.lineTo(sx1 - 34, sy0); g.quadraticCurveTo(sx1, sy0, sx1, sy0 + 26); g.lineTo(sx1, sy1); g.quadraticCurveTo(cx, sy1 + 14, sx0, sy1); g.closePath(); g.fill()
-  g.save(); g.clip()
-  const ends = g.createLinearGradient(sx0, 0, sx1, 0); ends.addColorStop(0, 'rgba(0,0,0,.4)'); ends.addColorStop(0.14, 'rgba(0,0,0,0)'); ends.addColorStop(0.86, 'rgba(0,0,0,0)'); ends.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = ends; g.fillRect(sx0, sy0, sx1 - sx0, sy1 - sy0 + 16)
-  if (on) { const ig = g.createRadialGradient(cx, sy1, 4, cx, sy1, w * 0.5); ig.addColorStop(0, `rgba(255,236,170,${0.9 * fl})`); ig.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = ig; g.fillRect(sx0, sy0, sx1 - sx0, sy1 - sy0 + 16) }
-  g.restore()
-  g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx0 + 30, sy0 + 9); g.lineTo(sx1 - 70, sy0 + 9); g.stroke()
-  g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx0 + 30, sy0 + 18); g.lineTo(sx0 + 110, sy0 + 18); g.stroke()
-  g.strokeStyle = brass; g.lineWidth = 4; g.beginPath(); g.moveTo(sx0, sy1); g.quadraticCurveTo(cx, sy1 + 14, sx1, sy1); g.stroke()
-  // pull chain
-  const sw = 2.5 * S(TM * 1.4); g.strokeStyle = '#d9b45f'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(sx1 - 16, sy1 + 6); g.lineTo(sx1 - 16 + sw, sy1 + 38); g.stroke()
-  g.fillStyle = '#f0d68c'; g.beginPath(); g.arc(sx1 - 16 + sw, sy1 + 41, 3.4, 0, TAU); g.fill()
-  if (on) { g.globalCompositeOperation = 'lighter'; const bl = g.createRadialGradient(cx, sy1 + 4, 6, cx, sy1 + 4, w * 0.62); bl.addColorStop(0, `rgba(255,214,140,${0.42 * fl})`); bl.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = bl; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over' }
-}, 1.1, 1.34)
-const setLamp = (v) => { lampOn = v; LAMP.dirty = true; LAMP.iv = v ? 140 : 0; wake() }
-// clock, ticking like a real quartz movement
-const clockProp = prop({ side: 1, y: 1.12, z: -2.2, iv: 200, clock: true, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Coimbatore time (IST)' }, (g, w) => {
-  const c = w / 2, R = w * 0.46; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.arc(c + 5, c + 8, R + 4, 0, TAU); g.fill()
-  g.fillStyle = lg(g, 0, 0, w, w, '#e2c27a', '#7e5f2e', '#d8b866'); g.beginPath(); g.arc(c, c, R + 4, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(c, c, R - 8, 0, TAU); g.fill()
-  g.strokeStyle = '#17171a'; g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = `600 ${w * 0.075}px ${SERIF}`
-  for (let k = 0; k < 60; k++) { const a = (k * TAU) / 60, big = k % 5 === 0; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(c + (R - 12) * C(a), c + (R - 12) * S(a)); g.lineTo(c + (R - (big ? 26 : 19)) * C(a), c + (R - (big ? 26 : 19)) * S(a)); g.stroke() }
-  for (let k = 1; k <= 12; k++) { const a = (k * TAU) / 12 - Math.PI / 2; g.fillText(String(k), c + R * 0.66 * C(a), c + R * 0.66 * S(a) + w * 0.026) }
-  g.font = `${w * 0.032}px ${MONO}`; g.fillText('SAKTHIVEL & CO.', c, c - R * 0.3); g.fillText('COIMBATORE · IST', c, c + R * 0.38)
-  const d = new Date(Date.now() + 19800000), sc = d.getUTCSeconds(), mi = d.getUTCMinutes() + sc / 60, hr = (d.getUTCHours() % 12) + mi / 60
-  const hand = (a, l, wd, col, t = 0) => { g.save(); g.translate(c + 3, c + 4); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = wd; g.lineCap = 'round'; g.beginPath(); g.moveTo(-t * S(a), t * C(a)); g.lineTo(l * S(a), -l * C(a)); g.stroke(); g.restore(); g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(c - t * S(a), c + t * C(a)); g.lineTo(c + l * S(a), c - l * C(a)); g.stroke() }
-  hand((hr * TAU) / 12, R * 0.48, 8, '#17171a', 10); hand((mi * TAU) / 60, R * 0.72, 5.5, '#17171a', 12); hand((sc * TAU) / 60, R * 0.8, 2.4, '#c0392b', 22)
-  g.fillStyle = '#c0392b'; g.beginPath(); g.arc(c, c, 7, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, R - 12, -2.6, -1.6); g.stroke()
-}, 1.1, 1.1)
+const musicProp = objectTarget({side:0, y:B0+.65, z:-.5, tip:'Gramophone', go:() => $('#gramophone').click()}, 1.36,1.38)
+const plantProp = objectTarget({ side: 0, y: B0 + 0.74, z: -0.5, go: () => setFocus(0), tip: 'About me' }, 1,1.45)
+const trophyProp = objectTarget({ side: 0, y: B0 + 0.48, z: -0.5, go: () => { setFocus(4); openBook() }, tip: '1st place, RRR Contest: open Arena' }, .75,.92)
+const cupProp = objectTarget({ side: 1, y: B0 + 0.38, z: -0.5, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Chai? Say hello' }, .84,.72)
+const LAMP = objectTarget({ side: 1, y: B0 + 0.67, z: -0.5, go: () => setLamp(!lampOn), tip: 'Toggle the lamp' }, 1.1,1.34)
+const clockProp = objectTarget({ side: 1, y: 1.12, z: -2.2, clock: true, go: () => setFocus(BOOKS.findIndex(book => book.id === 'contact')), tip: 'Coimbatore time (IST)' }, 1.1,1.1)
+const setLamp = v => {
+  lampOn = v
+  LAMP.button.setAttribute('aria-pressed',String(v))
+  wake()
+}
 // certificates
 const javaFrame = prop({ side: 0, y: 0.88, z: -2.2, go: () => { setFocus(BOOKS.findIndex(book => book.id === 'certs')); openBook() }, tip: 'Certifications' }, frameDraw(0), 1.25, .96, 3)
 const nvidiaFrame = prop({ side: 0, y: 0.88, z: -2.2, go: () => { setFocus(BOOKS.findIndex(book => book.id === 'certs')); openBook(); turn(1) }, tip: 'Certifications' }, frameDraw(1), 1.02, .91, 3)
@@ -564,7 +581,15 @@ PR.forEach(o => {
   const cue = o.clock ? 'clock' : /Chai/.test(o.tip) ? 'cup' : /Contest|Certifications/.test(o.tip) ? 'award' : /About/.test(o.tip) ? 'plant' : 'click'
   o.go = () => { play(cue); action() }
 })
-PR.filter(o => o !== musicProp).forEach((o) => { const b = document.createElement('button'); b.textContent = o.label || (o.tip === 'Certifications' ? 'Certificate frame ' + (o === javaFrame ? 'Java' : 'Deep Learning') : o.tip); b.onclick = () => o.go(); pn.append(b) }); document.body.append(pn)
+for (const o of PR) {
+  if (o === musicProp) continue
+  const button = document.createElement('button')
+  button.textContent = o.label || (o.tip === 'Certifications' ? 'Certificate frame ' + (o === javaFrame ? 'Java' : 'Deep Learning') : o.tip)
+  button.onclick = o.go
+  o.button = button
+  pn.append(button)
+}
+document.body.append(pn)
 
 /* ---------- 2D overlay pieces ---------- */
 const TINT = ['#17261f', '#3b1015', '#0e1730', '#3d2a0c', '#2a1027', '#0a2723', '#0c2a31', '#3a2010', '#131316']
@@ -590,7 +615,9 @@ const setFocus = (i) => {
   if (next !== focus) play('slide')
   focus = next
   pg = 0
-  lastCov = performance.now() + 480
+  hover = -1
+  pm = null
+  tip.style.opacity = 0
   spin.tx = 0
   spin.ty = Math.round(spin.y / TAU) * TAU
   applyTint()
@@ -625,7 +652,8 @@ function turn(d) {
   else if (id === 'arena') {
     const panel = $('#panel')
     const result = panel.querySelectorAll('.result')[pg - 1]
-    panel.scrollTop = result ? panel.scrollTop + result.getBoundingClientRect().top - panel.getBoundingClientRect().top - 16 : 0
+    const top = result ? panel.scrollTop + result.getBoundingClientRect().top - panel.getBoundingClientRect().top - 16 : 0
+    panel.scrollTo({top,behavior:reduce ? 'instant' : 'smooth'})
   } else {
     const summary = $('#summary')
     const [title, sub, detail, note, media] = pages[BOOKS[focus].id][pg]
@@ -633,10 +661,15 @@ function turn(d) {
     summary.innerHTML = `<strong>${title}</strong><p>${sub}</p><p>${detail}</p><p>${note}</p>${media && id === 'certs' ? certificateLink(media.src, sub) : ''}`
     if (flatReader.matches) $('#panel').scrollTop = 0
   }
+  if (!reduce && flatReader.matches && id !== 'arena' && id !== 'projects') {
+    $('#pg').animate([{opacity:.55, transform:'perspective(900px) rotateY(' + (d < 0 ? -7 : 7) + 'deg) translateX(var(--turn))'},
+      {opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.22,.65,.24,1)'})
+  }
   if (reader.open) enlarge(reader, BOOKS[focus], pg)
 }
 const step = (d) => setFocus(focus + d)
 
+let preparedPanel = -1
 function renderPanel() {
   const b = BOOKS[focus], P = $('#panel')
   P.style.setProperty('--turn', focus < Number(P.dataset.book) ? '-16px' : '16px')
@@ -658,11 +691,20 @@ $('#panel').addEventListener('click', e => {
 })
 $('#prev').onclick = () => setFocus((focus + BOOKS.length - 1) % BOOKS.length)
 $('#next').onclick = () => setFocus((focus + 1) % BOOKS.length)
+let closingPanel
 function openBook() {
   if (open || quick) return
+  closingPanel?.cancel()
   $('#panel').inert = false
   play('open')
-  tip.style.opacity = 0; renderPanel(); open = true; document.body.classList.add('open'); $('#back').hidden = false; pg = 0; updateFlip()
+  tip.style.opacity = 0
+  pg = 0
+  if (preparedPanel !== focus) renderPanel()
+  preparedPanel = -1
+  open = true
+  document.body.classList.add('open')
+  $('#back').hidden = false
+  updateFlip()
   $('#panel').classList.add('show')
   playerLayout = 'toolbar'
   placePlayer(null)
@@ -670,13 +712,28 @@ function openBook() {
 }
 function closeBook() {
   const restoreFocus = open && !quick
-  $('#panel').inert = true
+  const panel = $('#panel')
+  panel.inert = true
+  closingPanel?.cancel()
+  if (restoreFocus && !reduce) {
+    // Keep the reading panel's bounds and palette through the exit, even as
+    // the toolbar changes back to its shelf layout. Focus returns immediately.
+    const css = getComputedStyle(panel)
+    const bounds = {visibility:'visible',width:css.width,height:css.height,top:css.top,left:css.left,
+      color:css.color,backgroundColor:css.backgroundColor,padding:css.padding}
+    closingPanel = panel.animate([
+      {...bounds,opacity:1,transform:'none'},
+      {...bounds,opacity:0,transform:'translate3d(0,14px,0) scale(.97)'}
+    ],{duration:230,easing:'cubic-bezier(.4,0,.6,1)'})
+  }
   if (open) play('close')
   open = false; spin.tx = 0; spin.ty = Math.round(spin.y / TAU) * TAU; document.body.classList.remove('open'); $('#back').hidden = true; $('#panel').classList.remove('show'); pg = 0; updateFlip()
   if (restoreFocus) $('#ob').focus({ preventScroll:true })
 }
 function toggleQuick() {
   play('page')
+  tip.style.opacity = 0
+  pm = null
   quick = !quick
   if (quick) {
     spin.p = openT = 0
@@ -701,8 +758,13 @@ $('#fn').onclick = () => turn(1)
 const setShelfTheme = (v) => {
   dark = v
   // Match the wall to the foreground immediately, even when Quick View pauses the renderer.
-  wallMat.color.copy(dark ? WALLD_C[focus] : WALLC[focus])
+  plaster.color.copy(dark ? WALLD_C[focus] : WALLC[focus])
+  sun.color.set(dark ? 0xc4d6ff : 0xffdfb0)
+  skylight.color.set(dark ? 0xffe2c2 : 0xfff3de)
+  skylight.groundColor.set(dark ? 0x865d51 : 0xb68765)
+  for (const prop of [SWP,javaFrame,nvidiaFrame]) prop.m.material.color.set(dark ? 0xa9a2a1 : 0xfff7ec)
   setLamp(v)
+  SWP.button.setAttribute('aria-pressed',String(v))
   SWP.tip = v ? 'Turn the lights on' : 'Turn the lights off'
   applyTint()
 }
@@ -730,26 +792,62 @@ const propAt = (e) => {
 const tipShow = (pi, e) => { if (pi < 0) { tip.style.opacity = 0; return } tip.textContent = PR[pi].tip; tip.style.left = Math.max(8, Math.min(e.clientX / uiScale + 14, innerWidth / uiScale - tip.offsetWidth - 8)) + 'px'; tip.style.top = e.clientY / uiScale + 14 + 'px'; tip.style.opacity = 1 }
 const cv = renderer.domElement
 cv.style.touchAction = 'none'
-let down = null, acc = 0, lastW = 0, pm = null
+let down = null, acc = 0, lastW = 0, lastWheelEvent = 0, pm = null
+let sliding = false
+function dragShelf(e) {
+  const dx = down.x - e.clientX
+  if (!down.horizontal && (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(e.clientY-down.y))) return
+  down.horizontal = true
+  down.moved = true
+  hover = -1
+  pm = null
+  tip.style.opacity = 0
+  const elapsed = e.timeStamp - down.time
+  if (elapsed > 0) {
+    const speed = (down.lx - e.clientX) / elapsed
+    down.velocity += (speed - down.velocity) * Math.min(1,elapsed/32)
+  }
+  down.time = e.timeStamp
+  down.position = clamp(down.origin + dx / down.stride,0,books.length-1)
+  const nearest = Math.round(down.position)
+  if (nearest !== focus) setFocus(nearest)
+}
 cv.addEventListener('pointerdown', e => {
-  down = { x:e.clientX, y:e.clientY, fx:e.clientX, lx:e.clientX, ly:e.clientY, moved:false }
+  if (!e.isPrimary || e.button !== 0 || quick) return
+  cv.setPointerCapture(e.pointerId)
+  down = { id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, moved:false,
+    origin:focus, time:e.timeStamp, velocity:0, stride:clamp(innerWidth*.15,110,174) }
   spin.v = 0
   wake()
 })
 cv.addEventListener('pointerleave', () => { pm = null; hover = -1; tip.style.opacity = 0; wake() })
-addEventListener('pointercancel', () => { down = null; pm = null; hover = -1; wake() })
+cv.addEventListener('lostpointercapture', e => {
+  if (down?.id !== e.pointerId) return
+  down = null; pm = null; hover = -1; wake()
+})
 addEventListener('pointermove', (e) => {
+  if (!e.isPrimary || (down && down.id !== e.pointerId)) return
   if (down || (!open && e.target === cv)) wake()
   if (down) {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true
     if (open && down.moved) { spin.ty += (spin.v = (e.clientX - down.lx) * 0.01); spin.tx = clamp(spin.tx + (e.clientY - down.ly) * 0.006, -0.45, 0.45) }
+    if (!open && !quick) dragShelf(e)
     down.lx = e.clientX; down.ly = e.clientY
-    if (!open && Math.abs(e.clientX - down.fx) > 70) { step(e.clientX < down.fx ? 1 : -1); down.fx = e.clientX }
-  } else if (e.target === cv) pm = e
+  } else if (e.target === cv && !sliding) pm = e
 })
 addEventListener('pointerup', (e) => {
-  if (down) wake()
-  if (down && down.moved && open) spin.ty += (spin.v || 0) * 12; if (down && !down.moved && !quick) {
+  if (!down || down.id !== e.pointerId) return
+  wake()
+  if (!open && !quick) {
+    if (e.clientX !== down.lx) dragShelf(e)
+    // A short flick can finish a turn. A slow drag settles on the closest book.
+    if (down.horizontal && e.timeStamp-down.time < 90 && Math.abs(e.clientX-down.x) > 18) {
+      const travel = clamp(down.velocity*95/down.stride,-.38,.38)
+      setFocus(Math.round(down.position+travel))
+    }
+  }
+  if (down.moved && open && !reduce) spin.ty += (spin.v || 0) * 12
+  if (!down.moved && !quick) {
     if (open) { if (books[focus].N && C(spin.y) > 0.5 && pickFocus(e)) turn(e.clientX > spineX() ? 1 : -1) }
     else { const pi = propAt(e); if (pi >= 0) PR[pi].go(); else { const i = pick(e); if (i === focus) openBook(); else if (i >= 0) setFocus(i) } }
   }
@@ -757,13 +855,24 @@ addEventListener('pointerup', (e) => {
 })
 addEventListener('wheel', (e) => {
   if (open || quick || document.body.classList.contains('reader') || e.target.closest?.('#record-controls, #tabs')) return
-  acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
-  const now = Date.now()
-  if (Math.abs(acc) > 50 && now - lastW > 140) { step(acc > 0 ? 1 : -1); acc = 0; lastW = now }
+  const now = e.timeStamp
+  const delta = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 18 : 1)
+  if (now-lastWheelEvent > 160 || acc*delta < 0) acc = 0
+  lastWheelEvent = now
+  acc += delta
+  if (Math.abs(acc) >= 50 && (!lastW || now-lastW > 160)) {
+    step(Math.sign(acc))
+    acc = 0
+    lastW = now
+  }
 }, { passive: true })
 addEventListener('keydown', (e) => {
   if (document.body.classList.contains('reader') || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key
+  if (k === 'Escape') {
+    tip.style.opacity = 0
+    pm = null
+  }
   if (reader.open) {
     if (k === 'ArrowRight') turn(1)
     if (k === 'ArrowLeft') turn(-1)
@@ -782,35 +891,72 @@ addEventListener('keydown', (e) => {
   else if (+k >= 1 && +k <= BOOKS.length) setFocus(+k - 1)
 })
 
-function sizeBuffer() {
+let readingBuffer = false
+function sizeBuffer(reading = open && !flatReader.matches) {
+  readingBuffer = reading
   const w = innerWidth, h = innerHeight
-  // Supersample the shelf even at 1x. Keep the same resolution throughout a turn.
-  const pixels = 3840 * 2160
-  const ratio = Math.min(Math.max(devicePixelRatio, 2), 3, Math.sqrt(pixels / (w*h)),
+  // Bound fill rate independently of CSS size, especially on high-DPI phones.
+  const pixels = reading ? (compactGPU ? 3_200_000 : 6_200_000) : (compactGPU ? 1_600_000 : 3_600_000)
+  const target = clamp(devicePixelRatio, reading ? 2 : compactGPU ? 1.25 : 1.65, 2.25)
+  const ratio = Math.min(Math.min(target, Math.sqrt(pixels / (w*h))) * (reading ? 1 : quality),
     Math.min(maxBuffer,maxViewport[0],7680)/w, Math.min(maxBuffer,maxViewport[1],7680)/h)
   if (cv.width !== Math.floor(w * ratio) || cv.height !== Math.floor(h * ratio)) renderer.setDrawingBufferSize(w, h, ratio)
   uiScale = Math.max(1, Math.min(w/1760, h/990))
   document.documentElement.style.setProperty('--ui-scale', uiScale)
 }
 
+// Print the current spread first. Prepare its neighbours one face per idle
+// callback, retaining both sides of a turning leaf until it has settled.
+let printJob = 0
 function refreshPrint() {
-  const height = renderer.domElement.height * 3.12 / vh
-  const scale = clamp(Math.ceil(height / 768), 1, 3)
-  books.forEach((book,i) => {
-    book.sp.userData.resize(Math.max(2, scale))
-    book.covT.userData.resize(i === focus ? Math.max(1.5, scale) : 1)
-    if (!open || flatReader.matches || i !== focus) {
-      if (book.printScale > 1) book.print.forEach(texture => texture.userData.resize(1))
-      book.printScale = 1
+  const job = ++printJob
+  if (!open && !quick) {
+    // Lay out the selected chapter offscreen after the shelf settles. Avoid
+    // parsing the article gallery and decoding its first image on the tap.
+    setTimeout(() => {
+      if (job !== printJob || document.hidden || quick || open || down || sliding) return
+      renderPanel()
+      preparedPanel = focus
+      const first = $('#pg article:not([hidden]) .capture img')
+      if (first) {
+        first.loading = 'eager'
+        first.decode().catch(() => {})
+      }
+    },700)
+  }
+  if (flatReader.matches || quick) return
+  const book = books[focus], page = open ? pg : 0
+  const scale = clamp(Math.ceil(innerHeight * 3.12 / vh / 384), 2, 3)
+  const prepare = texture => {
+    texture.userData.prepare?.()
+    texture.userData.resize(scale)
+  }
+  const queue = []
+  for (const index of [page,page+1,page-1]) {
+    if (index < 0 || index > book.N) continue
+    for (const texture of book.print.slice(index*2,index*2+2)) {
+      if (open && index === page) prepare(texture)
+      else queue.push(texture)
+    }
+  }
+  function warm() {
+    if (job !== printJob || books[focus] !== book || quick || document.hidden) return
+    const texture = queue.shift()
+    if (texture) {
+      prepare(texture)
+      renderer.initTexture(texture)
+      schedulePrint()
       return
     }
-    book.printScale = Math.max(1.5, scale)
-    book.print.forEach((texture,j) => {
-      const visible = j === 2*pg || j === 2*pg+1
-      texture.userData.prepare?.()
-      texture.userData.resize(visible ? book.printScale : 1)
+    for (const other of books) other.print.forEach((t,j) => {
+      if (t.image.width && (other !== book || Math.abs((j >> 1)-page) > 1)) t.userData.resize(0)
     })
-  })
+  }
+  function schedulePrint() {
+    if (window.requestIdleCallback) window.requestIdleCallback(warm,{timeout:250})
+    else setTimeout(warm,32)
+  }
+  setTimeout(() => { if (job === printJob) schedulePrint() },open ? 520 : 660)
 }
 let shelfOffset = 24
 function size() {
@@ -830,6 +976,12 @@ function size() {
   document.documentElement.style.setProperty('--shelf-top', shelfTop + 'px')
   dist = vh / (2 * Math.tan((cam.fov * Math.PI) / 360))
   fit()
+  // Allocate shelf prints on viewport changes, never while selecting a book.
+  const printHeight = cv.height * 3.12 / vh
+  for (const book of books) {
+    book.sp.userData.resize(printHeight > 1536 ? 3 : 2)
+    book.covT.userData.resize(printHeight > 768 ? 1.5 : 1)
+  }
   refreshPrint()
 }
 let resizing = false
@@ -895,9 +1047,45 @@ function positionPlayer() {
 }
 let previousFrame = '', imageRevision = 0
 let last = 0, lastCov = 0, sig0 = -1, frames = 0
-let edgeL = -9, edgeR = 12, vigA = 0, glowA = 0, wallSh = 0.16
+let glowA = 0
 let pendingFrame = 0, idleTimer = 0, activeUntil = 0
-let slowFrames = 0, limited = false
+let slowFrames = 0, limited = false, quality = 1
+// All bindings share the space of one exposed cover. The weights sum to one,
+// even when a second swipe retargets the row halfway through the first turn.
+function arrangeBooks(dt) {
+  const drag = down?.horizontal && !open && !reduce
+  const target = drag ? down.position : focus
+  const elapsed = Math.min(dt,drag ? .05 : 1/30)
+  const rate = drag ? 85 : 16
+  const decay = Math.exp(-rate*elapsed)
+  let x = 0
+  sliding = false
+  for (let i = 0; i < books.length; i++) {
+    const o = books[i]
+    const goal = Math.max(0,1-Math.abs(i-target))
+    const gap = o.weight-goal
+    // Exact critically damped response, independent of the display refresh rate.
+    const impulse = (drag ? 0 : o.velocity) + rate*gap
+    const weight = goal + (gap + elapsed*impulse)*decay
+    const speed = (o.velocity-rate*elapsed*impulse)*decay
+    if (reduce || (Math.abs(weight-goal) < .001 && Math.abs(speed) < .018)) {
+      o.weight = goal
+      o.velocity = 0
+    } else {
+      o.weight = clamp(weight,0,1)
+      o.velocity = drag ? 0 : speed
+      sliding = true
+    }
+    o.w = THREE.MathUtils.lerp(o.t+GAP,D+.1,o.weight)
+    o.x = x + o.w/2
+    x += o.w
+    // The projected width of a rotating cover grows faster than its angle.
+    o.ry = -Math.PI/2 * o.weight * (.52 + .48*o.weight**3)
+  }
+  // Different spine thicknesses must not trigger a camera shift mid-swipe.
+  for (const book of books) book.x += (SHELF_W-x)/2
+  return x
+}
 function schedule() {
   clearTimeout(idleTimer)
   if (!pendingFrame && !document.hidden && !quick) pendingFrame = requestAnimationFrame(frame)
@@ -926,30 +1114,50 @@ function frame(now) {
   const dt = last ? Math.min((now - last) / 1000, .35) : 1 / 60
   // Avoid queuing expensive transparent passes when the GPU cannot keep up.
   // Ignore initial shader compilation and intentional gaps between idle frames.
-  if (last && frames > 2 && !reduce) {
-    slowFrames = clamp(slowFrames + (dt > .055 ? 1 : -1), 0, 10)
-    if (slowFrames >= 5) limited = true
-    else if (slowFrames === 0) limited = false
+  if (last && frames > 2 && !reduce && !sliding && !down?.horizontal) {
+    // Only measure full renders. The faster cached frames must not toggle
+    // quality back and forth partway through a gesture.
+    const budget = now > activeUntil ? .083 : .033
+    slowFrames = clamp(slowFrames + (dt > .1 ? 3 : dt > budget ? 1 : -1), 0, 12)
+    if (slowFrames >= 6 && quality > .65 && !down && !open && !openT) {
+      // Keep the drawing buffer stable during book turns and direct manipulation.
+      quality = quality === 1 ? .8 : .65
+      sizeBuffer()
+      slowFrames = 0
+    }
+    if (slowFrames > 7) limited = true
+    else if (!slowFrames) limited = false
   }
-  const snap = reduce || (limited && spin.p !== +open)
-  const k = snap ? 1 : 1 - Math.exp(-dt * 9)
+  const k = reduce ? 1 : 1 - Math.exp(-dt * 9)
   last = now
   TM = now / 1000
 
   frames++
-  if (!reduce && !limited && !open && openT === 0 && now - lastCov > (cv.height > 1440 ? 250 : 125)) { lastCov = now; const T = books[focus].covT, U = T.userData; U.draw(U.g, U.w, U.h); T.needsUpdate = true }
+  const wasSliding = sliding
+  const x = arrangeBooks(dt)
+  const inMotion = sliding || wasSliding || down?.horizontal
+  if (inMotion) lastCov = now
+  const coverInterval = limited ? 32 : 15
+  if (!reduce && !inMotion && !open && openT === 0 && now - lastCov >= coverInterval) {
+    lastCov = now
+    const texture = books[focus].covT
+    const {draw,g,w,h} = texture.userData
+    draw(g,w,h)
+    texture.needsUpdate = true
+  }
 
 
-  spin.p = snap ? +open : clamp((spin.p || 0) + (open ? dt / .58 : -dt / .42), 0, 1)
-  openT = spin.p * spin.p * (3 - 2 * spin.p)
-  const follow = snap ? 1 : 1 - Math.exp(-dt * 8)
+  const elapsed = Math.min(dt,.05)
+  spin.p = reduce ? +open : clamp((spin.p || 0) + (open ? elapsed / .56 : -elapsed / .46), 0, 1)
+  const p = spin.p
+  openT = p*p*p*(10+p*(6*p-15))
+  if ((p === 1 && !readingBuffer) || (p === 0 && readingBuffer)) sizeBuffer(p === 1)
+  const follow = reduce ? 1 : 1 - Math.exp(-dt * 8)
   spin.x += (spin.tx - spin.x) * follow
   spin.y += (spin.ty - spin.y) * follow
   const velocity = clamp((spin.y - (spin.py ?? spin.y)) / Math.max(dt,.001) * .65, -1.5, 1.5)
-  spin.w = snap ? 0 : THREE.MathUtils.damp(spin.w || 0, velocity, 16, dt)
+  spin.w = reduce ? 0 : THREE.MathUtils.damp(spin.w || 0, velocity, 16, dt)
   spin.py = spin.y
-  let x = 0
-  books.forEach((o, i) => { const tw = i === focus ? D + 0.1 : o.t + GAP; o.w += (tw - o.w) * k; o.x = x + o.w / 2; x += o.w })
   let sig = openT * 7 + spin.x * 3 + spin.y * 5 + x
   if (pm) {
     const e = pm; pm = null
@@ -958,59 +1166,73 @@ function frame(now) {
   }
   books.forEach((o, i) => {
     const f = i === focus
-    o.ry += ((f ? -Math.PI / 2 : 0) - o.ry) * k
-    o.hv = (o.hv || 0) + ((hover === i && !open ? 1 : 0) - (o.hv || 0)) * Math.min(1, k * 1.4); const tz = f ? 0.1 - (o.t + CT) / 2 + o.hv * 0.12 : -D / 2 + o.hv * 0.42 + (r(i + 3) - 0.5) * 0.1
-    o.z += (tz - o.z) * k
+    o.hv = (o.hv || 0) + ((hover === i && !open && !inMotion ? 1 : 0) - (o.hv || 0)) * Math.min(1, k * 1.4)
+    o.z = THREE.MathUtils.lerp(-D/2 + o.hv*.42 + (r(i+3)-.5)*.1, .1-(o.t+CT)/2 + o.hv*.12, o.weight)
     o.f = openT ? o.f + ((f ? 1 : 0) - o.f) * k : +f; const fl = openT * o.f
     o.g.position.set(o.x, o.h / 2 - 1.5 + fl * 0.15 + o.hv * 0.16, o.z + fl * 0.5)
-    o.g.rotation.set(-0.24 * fl + spin.x * fl + o.hv * 0.08, o.ry + 0.34 * fl + spin.y * fl + (f && !reduce && !limited ? S(now / 2400) * 0.05 * (1 - openT) : 0), 0)
+    o.contact(o.x, -.92 + .24*o.hv, o.w+.25, 2.34, (1-openT)*(.78-.47*o.hv))
+    const sway = reduce || limited ? 0 : S(now/2400)*.05*o.weight*(1-openT)
+    o.g.rotation.set(-0.24 * fl + spin.x * fl + o.hv * 0.08, o.ry + 0.34 * fl + spin.y * fl + sway, 0)
     const A = -Math.PI * 0.93, base = o.t / 2, stk = o.N * 0.014
-    o.pivot.rotation.y = A * fl - (f && !open ? o.hv * 0.32 : 0) + (f ? (spin.w || 0) * 0.12 * fl : 0)
+    o.pivot.rotation.y = A * fl - (!open ? o.hv * o.weight * 0.32 : 0) + (f ? (spin.w || 0) * 0.12 * fl : 0)
     o.pivot.position.x = base + stk + CT / 2 - stk * fl
     const showPages = fl > .001
     o.block.visible = !showPages
-    for (const side of o.inside) side.visible = showPages
+    for (const side of o.inside) side.visible = showPages && !!side.map.image.width
     o.sheets.forEach((sh, j) => {
       sh.sp.visible = showPages
-      if (!showPages) { sh.a = 0; return }
-      sh.a += ((f && open && j < pg ? 1 : 0) - sh.a) * k
+      if (!showPages) { sh.a = sh.progress = 0; return }
+      const turned = f && j < pg
+      if (open) sh.progress = reduce ? +turned : clamp((sh.progress || 0) + (turned ? 1 : -1)*elapsed/.46,0,1)
+      const t = sh.progress || 0
+      sh.a = t*t*(3-2*t)*fl
+      for (let side = 0; side < 2; side++) {
+        const face = sh.sm.material[side]
+        face.visible = !!face.map.image.width
+      }
       sh.sp.position.x = base + 0.014 * (o.N - j) - 0.011 + (CT + 0.014 * (2 * j + 1) - 0.014 * o.N) * sh.a
       const b4 = sh.sp.rotation.y; bendSheet(sh, A); { const r0 = sh.sp.rotation.y === b4 ? b4 - (sh.fo || 0) : sh.sp.rotation.y; sh.fo = f && open ? (spin.w || 0) * 0.18 * S(TM * 15 + j * 1.1) * (0.4 + j / (o.N + 1)) : 0; sh.sp.rotation.y = r0 + sh.fo }
       sig += sh.a * (j + 2)
     })
     sig += o.ry * 1.3 + o.z * 2.1 + o.x * 0.7 + o.hv * 4
     const op = o.f + (1 - o.f) * Math.max(0, 1 - openT * 2.2), tr = op < 0.995
-    o.mats.forEach((m) => { if (m.transparent !== tr) m.transparent = tr; m.opacity = op }); o.g.visible = op > 0.01
+    if (o.opacity !== op) {
+      o.mats.forEach(m => { m.transparent = tr; m.opacity = op })
+      o.opacity = op
+    }
+    o.g.visible = op > 0.01
   })
 
   // camera: fixed on the shelf, so the wall and shelf stay perfectly still while books move
   const fx = books[focus].x, wide = aspect > 0.9, visW = vh * aspect, H0 = innerHeight / uiScale, zf = 1 + (wide ? Math.max(0.28, 12 / (vh * aspect) - 1) : 0.5) * openT
-  const free = x <= visW * 0.94 ? SHELF_C : Math.max(visW / 2, Math.min(x - visW / 2, fx))
   const pw = innerWidth * 0.59
   const spreadX = fx - D / 2 + (wide ? visW * zf * (0.5 - (innerWidth - pw) / 2 / innerWidth) : 0)
   const cy = ((shelfOffset + openT * (65 - shelfOffset)) / H0) * vh * zf - (wide ? 0 : ((openT * Math.max(0, H0 * 0.37 - 40)) / H0) * vh * zf)
-  if (!cs.i) { cs.i = 1; cs.a = free; cs.b = spreadX }
-  const pan = snap ? 1 : 1 - Math.exp(-dt * 7)
-  cs.a += (free - cs.a) * pan; cs.b += (spreadX - cs.b) * pan; cs.x = cs.a + (cs.b - cs.a) * openT; cs.y = cy; cs.z = dist * zf
+  if (!cs.i) { cs.i = 1; cs.b = spreadX }
+  const pan = reduce ? 1 : 1 - Math.exp(-dt * 7)
+  cs.b += (spreadX - cs.b) * pan
+  cs.x = THREE.MathUtils.lerp(SHELF_C,cs.b,openT)
+  cs.y = cy
+  cs.z = dist * zf
   cam.position.set(cs.x, cs.y, cs.z); cam.lookAt(cs.x, cs.y, 0); cam.updateMatrixWorld()
   sig += cs.x * 3 + cs.y * 2 + cs.z
 
-  // wall colour, room falloff and lamp light
-  wallMat.color.lerp(dark ? WALLD_C[focus] : WALLC[focus], reduce ? 1 : k * .5)
-  const wTr = openT > 0.003; if (wallMat.transparent !== wTr) wallMat.transparent = wTr
-  wallMat.opacity = 1 - openT; wallMesh.visible = openT < 0.99
-  wallSh += ((dark ? 0.34 : 0.16) * (1 - 0.6 * openT) - wallSh) * (reduce ? 1 : k * 0.5)
-  wall.material.opacity = wallSh; wall.position.z = -D - 0.25 + 1.55 * openT
-  const so = Math.max(0, 1 - openT * 2.5); scene.children.forEach((c) => { if (c === ledge || c.name === 'bracket') { c.material.transparent = true; c.material.opacity = so; c.visible = so > 0.01 } })
-  if (openT < 0.02) {
-    edgeL = edgeX(-1, -1.5); edgeR = edgeX(1, -1.5)
-    arrangeProps()
-  }
-  vigA += ((dark ? 1 : 0) - vigA) * (reduce ? 1 : k * 0.4)
-  vig.material.opacity = vigA * (1 - openT); vig.visible = vigA > 0.01 && openT < 0.99
-  vig.position.x = (edgeL + edgeR) / 2; vig.scale.x = Math.max(1, ((edgeR - edgeL) / 18) * 1.08)
-  glowA += ((lampOn && LAMP.placed ? (dark ? 1 : 0.32) : 0) - glowA) * (reduce ? 1 : k * 0.3)
-  glow.material.opacity = glowA * .55 * (1 - openT); glow.visible = glowA > 0.01 && openT < 0.99 && !quick && aspect > 1.1
+  // Keep a neutral reading light on the open pages in either theme.
+  const palette = dark ? WALLD_C : WALLC
+  plaster.color.setRGB(0,0,0)
+  books.forEach((o,i) => {
+    plaster.color.r += palette[i].r*o.weight
+    plaster.color.g += palette[i].g*o.weight
+    plaster.color.b += palette[i].b*o.weight
+  })
+  const midnight = dark ? 1-openT : 0
+  sun.intensity = 2.52 - midnight*1.48
+  skylight.intensity = 1.92 - midnight*.64
+  renderer.toneMappingExposure = 1.06 - midnight*.14
+  wall.material.opacity = (.20 + midnight*.04) * (1-openT)
+  wall.visible = openT < .99
+  furniture.fade(Math.max(0,1-openT*2.5))
+  if (openT < .02) arrangeProps()
 
   // wall switch flips
   const swT = dark ? 1 : 0
@@ -1023,16 +1245,26 @@ function frame(now) {
     o.m.position.set(px, o.y, o.z)
     const vis = showP && o.placed
     o.m.visible = vis; o.m.material.opacity = 1 - openT
-    if (vis && (o.dirty || (o.iv && (!reduce || o.clock) && now - o.last > o.iv))) { o.last = now; o.dirty = false; const U = o.t.userData; U.draw(U.g, U.w, U.h); o.t.needsUpdate = true }
+    if (vis && o.dirty) {
+      o.dirty = false
+      const {draw,g,w,h} = o.t.userData
+      draw(g,w,h)
+      o.t.needsUpdate = true
+    }
   }
   positionPlayer()
   if (cabinet.active) sig += .25
-  // Keep the halo on the wall behind the switch and clock.
-  glow.position.set(LAMP.m.position.x - 0.03, LAMP.m.position.y + 0.33, wallMesh.position.z + .05)
+  const power = lampOn && LAMP.m.visible ? (dark ? 1 : .38) : 0
+  glowA += (power-glowA) * (reduce ? 1 : k*.45)
+  plaster.update(openT,dark,LAMP.m.position,glowA,dark && lampOn && !LAMP.m.visible)
 
   // shadows are only recomputed while something is actually moving
-  if (Math.abs(sig - sig0) > 1e-4 && (reduce || !(frames & 1))) { renderer.shadowMap.needsUpdate = true; sig0 = sig }
-  sun.position.set(cs.x - 3, 5, 10); sun.target.position.set(cs.x, 0, -1)
+  if (openT === 0 && (!previousFrame || (!inMotion && Math.abs(sig-sig0) > 1e-4))) {
+    renderer.shadowMap.needsUpdate = true
+    sig0 = sig
+  }
+  sun.position.set(cs.x-6.4,6.2,9)
+  sun.target.position.set(cs.x,0,-1)
   ledge.position.x = cs.x
   wall.position.x = cs.x
   // A motion-reduced shelf only needs to redraw on input, a loaded page or a clock tick.
@@ -1040,23 +1272,24 @@ function frame(now) {
     Math.round(spin.x*1000), Math.round(spin.y*1000), open ? 0 : Math.floor(Date.now()/1000)].join('/') : ''
   if (!reduce || state !== previousFrame) {
     pfTick(now)
-    renderer.render(scene, cam)
+    syncProps(now)
+    const cache = !reduce && previousFrame && !renderer.shadowMap.needsUpdate
+    const key = cache ? [innerWidth,innerHeight,dark,lampOn,cabinet.active].join('/') : null
+    renderShelf(key,inMotion,now,now > activeUntil && !down && !cabinet.active,openT)
     previousFrame = state || 'painted'
   }
-  if (reduce || ((openT === 1 || limited) && now > activeUntil && !down && Math.abs(spin.ty - spin.y) < .001)) {
+  if (reduce || (openT === 1 && !inMotion && now > activeUntil && !down && Math.abs(spin.ty - spin.y) < .001)) {
     last = 0
     if (!open && clockProp.m.visible) idleTimer = setTimeout(schedule, 1000 - Date.now() % 1000)
-  } else if (!open && !down && now > activeUntil) {
+  } else if (!open && !inMotion && !down && now > activeUntil) {
     // Pace ambient motion separately from direct manipulation on high-refresh screens.
-    idleTimer = setTimeout(schedule, Math.max(0, 26 - (performance.now() - now)))
+    if (limited) idleTimer = setTimeout(schedule, Math.max(0, 25 - (performance.now() - now)))
+    else schedule()
   } else schedule()
 }
-const go = () => {
-  setShelfThemeHandler(setShelfTheme)
-  if (dark) { SW.t = 1; vigA = 1; glowA = 1; wallSh = 0.34 }
-  size(); renderer.shadowMap.needsUpdate = true; wake()
-}
-Promise.all([document.fonts.load(`500 40px ${SERIF}`), document.fonts.load(`italic 40px ${SERIF}`), document.fonts.load(`20px ${MONO}`), document.fonts.load('400 40px "Instrument Serif"'), document.fonts.load('italic 40px "Instrument Serif"')]).then(go, go)
+setShelfThemeHandler(setShelfTheme)
+size()
+wake()
 
 window.__scenes = SCENES
 
@@ -1064,7 +1297,8 @@ window.__scenes = SCENES
 /* ---------- loose pages that flap when the open book is spun ---------- */
 const PF = 8
 const pfLeaves = books.map((o) => {
-  const paper = new THREE.MeshStandardMaterial({ color: 0xf1ede2, roughness: 0.9 }), pgT = o.mats[0].map, mat = [new THREE.MeshStandardMaterial({ map: pgT, roughness: 0.78 }), paper, paper, paper, paper, paper]
+  const paper = new THREE.MeshStandardMaterial({ color:PAGE, ...finishes.vellum })
+  const mat = [o.mats[0], paper, paper, paper, paper, paper]
   const out = []
   for (let j = 0; j < PF; j++) {
     const hg = new THREE.Group()
@@ -1087,6 +1321,7 @@ const pfTick = (now) => {
   pfLeaves.forEach((list, i) => {
     const live = i === focus && open && openT > 0.9 && !reduce
     list.forEach((L, j) => {
+      if (reduce) { L.a = L.v = 0; L.hg.visible = false; return }
       const f = 0.35 + (0.65 * j) / (PF - 1)
       const tgt = live ? Math.min(2.7, w * 0.16 * f + 0.05 * Math.sin(now * 0.02 + j * 1.7) * Math.min(w, 3)) : 0
       const acc = (45 + j * 9) * (tgt - L.a) - 6.5 * L.v
@@ -1099,26 +1334,33 @@ const pfTick = (now) => {
   })
 }
 
-/* ---------- final touch: real 3D shelf objects, lamp light, dust motes, sharper textures ---------- */
-const items = []
-try {
+/* ---------- 3D shelf objects, built only when the viewport can display them ---------- */
+let syncProps = now => {
+  if (PR.some(prop=>prop.m.visible)) {
+    syncProps = buildProps()
+    syncProps(now)
+  }
+}
+function buildProps() {
+  const items = []
   const TWO = Math.PI * 2
-  const find = (re) => PR.find((o) => re.test(o.tip || ''))
   const maxA = maxAnisotropy
-  const environment = new RoomEnvironment()
-  const generator = new THREE.PMREMGenerator(renderer)
-  const env = generator.fromScene(environment, .04).texture
-  generator.dispose()
-  environment.dispose()
-  const mats = [], redraw = []
-  const M = (p) => { const m = new THREE.MeshStandardMaterial({ envMap: env, ...p }); m.userData.b = p.opacity === undefined ? 1 : p.opacity; mats.push(m); return m }
+  const env = roomProbe(renderer,compactGPU)
+  const mats = []
+  const M = p => {
+    const metal = p.metalness > .6
+    const m = new THREE.MeshStandardMaterial({envMap:env,...(metal ? finishes.brushed : {}),...p})
+    m.userData.b = m.opacity
+    m.userData.reflection = m.envMapIntensity
+    mats.push(m)
+    return m
+  }
   const mkTex = (w, h, draw) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxA
     const go = () => { const g = c.getContext('2d'); g.clearRect(0, 0, w, h); draw(g, w, h); t.needsUpdate = true }
-    go(); redraw.push(go); return t
+    go(); return t
   }
-  if (document.fonts) document.fonts.ready.then(() => redraw.forEach((f) => f()))
   const glowTex = mkTex(128, 128, (g, w, h) => { const q = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) })
   const starTex = mkTex(128, 128, (g, w) => {
     g.translate(w / 2, w / 2)
@@ -1168,7 +1410,7 @@ try {
   const trophy = () => {
     const g = new THREE.Group(), st = { a: 0 }
     const gold = M({ color: 0xe0b040, metalness: 1, roughness: 0.25, envMapIntensity: 1.3, side: THREE.DoubleSide })
-    const base = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.13, 0.3, 3, 0.02), M({ color: 0x4c3322, roughness: 0.5, metalness: 0.1 })); base.position.y = 0.065; base.castShadow = true; g.add(base)
+    const base = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.13, 0.3, 3, 0.02), M({ ...finishes.walnut, color:0xbca78c })); base.position.y = 0.065; base.castShadow = true; g.add(base)
     const plateTex = mkTex(256, 54, (c, w, h) => { const k = c.createLinearGradient(0, 0, w, 0); k.addColorStop(0, '#b08a35'); k.addColorStop(0.5, '#f3dc8e'); k.addColorStop(1, '#b08a35'); c.fillStyle = k; c.fillRect(0, 0, w, h); c.fillStyle = '#3a2a10'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${h * 0.6}px ${MONO}`; c.fillText('1ST PLACE', w / 2, h / 2 + 2) })
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.07), M({ map: plateTex, roughness: 0.4, metalness: 0.5 })); plate.position.set(0, 0.065, 0.152); g.add(plate)
     g.add(lathe([[0, 0.13], [0.13, 0.13], [0.13, 0.15], [0.055, 0.2], [0.045, 0.3], [0.08, 0.34], [0.2, 0.4], [0.265, 0.55], [0.275, 0.72], [0.255, 0.85], [0.235, 0.85], [0.235, 0.76], [0.15, 0.52], [0.06, 0.45], [0, 0.44]], gold))
@@ -1257,21 +1499,7 @@ try {
   const clock = () => {
     const g = new THREE.Group()
     const gold = M({ color: 0xab8049, metalness: .7, roughness: .48, envMapIntensity: .8 })
-    const grain = mkTex(512,256,(c,w,h) => {
-      c.fillStyle = '#5b2c18'
-      c.fillRect(0,0,w,h)
-      for (let i = 0; i < 310; i++) {
-        c.strokeStyle = i % 3 ? 'rgba(241,158,77,.23)' : 'rgba(30,9,5,.56)'
-        c.lineWidth = .6 + r(i) * 2
-        c.beginPath()
-        for (let x = 0; x <= w; x += 4) {
-          const y = i - 25 + Math.sin(x * .025 + i * .03) * 6 + Math.sin(x * .05 + i * .06) * 3
-          c.lineTo(x, y)
-        }
-        c.stroke()
-      }
-    })
-    const walnut = M({map:grain, roughness:.39, envMapIntensity:.55})
+    const walnut = M({...finishes.walnut,color:0xc4ada2,envMapIntensity:.55})
     const shadowMap = mkTex(256,256,c => {
       const gradient = c.createRadialGradient(128,128,78,128,128,128)
       gradient.addColorStop(0,'rgba(32,15,3,.58)')
@@ -1362,7 +1590,7 @@ try {
       c.fillRect(0,0,512,512)
     })
     const glass = new THREE.Mesh(new THREE.SphereGeometry(.479,64,16,0,TWO,0,Math.PI/2),
-      M({map:reflection,opacity:.52,roughness:.15,depthWrite:false,envMapIntensity:.45}))
+      M({map:reflection,opacity:.37,roughness:.095,depthWrite:false,envMapIntensity:1.3}))
     glass.rotation.x = Math.PI/2
     glass.scale.y = .13
     glass.position.z = .081
@@ -1378,65 +1606,59 @@ try {
     } }
   }
 
-  const add = (src, build, wall) => { if (!src) return; const it = build(); it.src = src; it.wall = wall; it.hv = 0; it.g.visible = false; scene.add(it.g); src.m.material.visible = false; src.iv = 0; items.push(it) }
-  if (hasRecords) add(musicProp, () => gramophone(M, mkTex, reduce, cabinet), false)
-  add(find(/About me/), plant, false)
-  add(find(/RRR|1st place/), trophy, false)
-  add(find(/Chai/), mug, false)
-  add(find(/Coimbatore time/), clock, true)
-
-  /* ----- lamp light and dust in its glow ----- */
-  const light = new THREE.PointLight(0xffc77a, 0, 10, 1.6); scene.add(light)
-  const NM = 70, mp = new Float32Array(NM * 3), mv = []
-  for (let i = 0; i < NM; i++) { mp[i * 3] = (r(i + 1) - 0.5) * 5; mp[i * 3 + 1] = -1.4 + r(i + 40) * 2.6; mp[i * 3 + 2] = -1.6 + r(i + 80) * 2.2; mv.push(0.03 + 0.05 * r(i + 120)) }
-  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3))
-  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: glowTex, size: 0.09, color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; scene.add(motes)
+  const add = (src,model,width,depth,wall = false) => {
+    scene.add(model.g)
+    items.push({...model,src,wall,width,depth,hv:0,contact:wall ? null : footprint(src === musicProp)})
+  }
+  if (hasRecords) add(musicProp,gramophone(M,finishes.walnut,()=>reduce,cabinet),1.62,1.06)
+  add(plantProp,plant(),.72,.62)
+  add(trophyProp,trophy(),.94,.64)
+  add(cupProp,mug(),1.08,.95)
+  add(clockProp,clock(),0,0,true)
+  add(LAMP,bankersLamp(M,mkTex,glowTex,()=>lampOn),1.14,.97)
+  const light = new THREE.PointLight(0xffb75b,0,6,2)
+  light.layers.enable(1)
+  scene.add(light)
 
   /* ----- per-frame sync, run just before every render ----- */
-  let mx = 9, my = 9, last = performance.now(), hovI = -1, lastFade = -1
-  addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; my = -(e.clientY / innerHeight) * 2 + 1 })
+  let mx = 0, my = 0, last = performance.now(), lastFade = -1, night
+  addEventListener('pointermove', e => {
+    mx = (e.clientX/innerWidth)*2-1
+    my = -(e.clientY/innerHeight)*2+1
+  })
   const rc = new THREE.Raycaster(), v2b = new THREE.Vector2()
-  const sync = () => {
-    const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05); last = now
-    const T = reduce ? 0 : now / 1000, fade = Math.max(0, 1 - openT), gl = typeof glowA === 'number' ? glowA : 0
-    if (Math.abs(fade - lastFade) > 0.001) { lastFade = fade; mats.forEach((mt) => { mt.opacity = mt.userData.b * fade; mt.transparent = fade < 0.999 || mt.userData.b < 1 }) }
+  return now => {
+    const dt = Math.min((now-last)/1000,.05)
+    last = now
+    const T = reduce ? 0 : now / 1000, fade = 1-openT
+    if (Math.abs(fade-lastFade) > .001 || night !== dark) {
+      lastFade = fade
+      night = dark
+      for (const mt of mats) {
+        mt.opacity = mt.userData.b * fade
+        mt.transparent = mt.opacity < .999
+        mt.envMapIntensity = mt.userData.reflection * (dark ? .58 : 1)
+      }
+    }
     v2b.set(mx, my); rc.setFromCamera(v2b, cam)
     const live = open || quick ? [] : items.filter((it) => it.src.m.visible)
     const hit = live.length ? rc.intersectObjects(live.map((it) => it.src.m))[0] : null
-    hovI = hit ? items.findIndex((it) => it.src.m === hit.object) : -1
+    const hovI = hit && !reduce ? items.findIndex((it) => it.src.m === hit.object) : -1
     const shelfY = ledge.position.y + 0.07
     items.forEach((it, i) => {
       const m = it.src.m, on = m.visible && !quick && fade > 0.02
       it.g.visible = on
+      it.contact?.(m.position.x,m.position.z,it.width,it.depth,on ? .76*fade : 0)
       if (!on) return
-      it.hv += ((i === hovI ? 1 : 0) - it.hv) * Math.min(1, dt * 6)
+      it.hv += ((i === hovI ? 1 : 0) - it.hv) * (reduce ? 1 : Math.min(1,dt*6))
       it.g.position.set(m.position.x, it.wall ? m.position.y : shelfY, m.position.z + (it.wall ? 0.06 : 0))
       const locked = it.src === musicProp && cabinet.active
       it.g.scale.setScalar(locked ? 1 : (0.8 + 0.2 * fade) * (1 + it.hv * 0.05))
-      it.upd(T, dt, it.hv, Math.max(-1, Math.min(1, mx)), fade, gl, Math.max(-1, Math.min(1, my)))
+      it.upd(T,dt,it.hv,reduce ? 0 : mx,fade,glowA)
     })
-    const lampOk = typeof LAMP !== 'undefined' && LAMP && LAMP.m
-    if (lampOk) {
-      const lp = LAMP.m.position
-      light.position.set(lp.x + 0.22, lp.y + 0.35, lp.z + 0.9); light.intensity = gl * fade * 5
-      motes.position.set(lp.x - 1.2, 0, lp.z)
-    }
-    const mOn = lampOk && gl * fade > 0.01 && aspect > 1.1 && !quick
-    motes.visible = mOn
-    if (mOn) {
-      motes.material.opacity = Math.min(1, gl) * fade * 0.85
-      for (let i = 0; i < NM; i++) { mp[i * 3 + 1] += mv[i] * dt; if (mp[i * 3 + 1] > 1.2) mp[i * 3 + 1] = -1.4; mp[i * 3] += Math.sin(T * 0.5 + i) * 0.02 * dt }
-      mg.attributes.position.needsUpdate = true
-    }
+    const lp = LAMP.m.position
+    light.position.set(lp.x-.11,lp.y+.08,lp.z+.2)
+    light.intensity = glowA*fade*2.45
   }
-  const rr = renderer.render.bind(renderer)
-  renderer.render = (s, c) => {
-    try { sync() } catch (e) { console.warn('final touch disabled', e); renderer.render = rr; items.forEach((it) => { it.src.m.material.visible = true; it.g.visible = false }) }
-    rr(s, c)
-  }
-
-} catch (e) {
-  console.warn('final touch skipped', e)
-  items.forEach((it) => { it.src.m.material.visible = true; it.g.visible = false })
 }
 }

@@ -26,10 +26,10 @@ function introduction() {
 }
 
 export function quickView() {
-  return `<div class="cv-spread">
+  return `<div class="cv-spread" style="--binding:${BOOKS[0].color}">
     <aside class="overview">
       <div class="cv-bio">${photoLink(portrait)}
-        <div><h2>Sakthivel V</h2><p>Full-stack developer</p><small>Coimbatore, India</small></div>
+        <div><h2>Sakthivel <em>V</em></h2><p>Full-stack developer</p><small>Coimbatore, India</small></div>
       </div>
       <div class="cv-links">
         <a href="mailto:${P.email}">Email me ↗</a>
@@ -78,6 +78,7 @@ quick.addEventListener('click', event => {
   quick.style.setProperty('--turn', backwards ? '-16px' : '16px')
   links[current].removeAttribute('aria-current')
   links[next].setAttribute('aria-current','location')
+  quick.querySelector('.cv-spread').style.setProperty('--binding',BOOKS[next].color)
   const section = quick.querySelector(links[next].hash)
   quick.querySelector('section:not([hidden])').hidden = true
   section.hidden = false

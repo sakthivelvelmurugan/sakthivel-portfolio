@@ -13,7 +13,7 @@ function label() {
   button.setAttribute('aria-pressed', String(enabled))
   button.title = enabled ? 'Turn off sound effects' : 'Turn on sound effects'
 }
-try { enabled = localStorage.getItem('portfolio-sound') === 'on' } catch {}
+// Effects are opt-in for this page load, independent of the music player.
 label()
 
 function unlock() {
@@ -29,7 +29,6 @@ for (const event of ['pointerdown','keydown']) window.addEventListener(event, un
 button.onclick = () => {
   enabled = !enabled
   label()
-  try { localStorage.setItem('portfolio-sound', enabled ? 'on' : 'off') } catch {}
   unlock()
   if (bus) bus.gain.setTargetAtTime(enabled ? 1 : 0, ctx.currentTime, .01)
   if (enabled) play('click')

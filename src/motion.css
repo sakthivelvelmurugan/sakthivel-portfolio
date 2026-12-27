@@ -11,8 +11,13 @@ body:not(.open) { transition-duration: .32s; }
   }
   #panel.show .head { animation:rise .25s var(--ease); }
   @media (max-width:850px), (orientation:portrait), (max-height:540px) {
-    body.open #panel.show { animation:rise .28s var(--ease); }
+    body.open #panel.show { animation:open-paper .38s var(--ease); }
+    body #app {transition:opacity .28s ease,transform .38s var(--ease),visibility 0s;}
+    body.open #app {opacity:0;transform:scale(1.045);transition-delay:0s,0s,.28s;}
   }
+}
+@keyframes open-paper {
+  from {opacity:0;transform:perspective(950px) translateY(16px) rotateY(-7deg) scale(.97);}
 }
 @keyframes unfold {
   from { opacity:0; transform:translate3d(26px,0,0) scale(.985); }

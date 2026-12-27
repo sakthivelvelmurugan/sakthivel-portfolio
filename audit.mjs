@@ -12,6 +12,9 @@ const review = new Set()
 const sizes = [[320,568],[360,640],[390,844],[412,915],[732,635],[568,320],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080]]
 mkdirSync('qa',{ recursive:true })
 page.on('pageerror', e => errors.add(e.message))
+page.on('console', message => {
+  if (message.type() === 'error' && /WebGL|shader/i.test(message.text())) errors.add(message.text())
+})
 let scans = 0
 async function axe(state) {
   const report = await page.evaluate(() => window.axe.run(document,{resultTypes:['violations']}))
@@ -21,7 +24,11 @@ async function axe(state) {
       if (![...errors].some(e => e.endsWith(id))) errors.add(state + ' ' + id)
     }
   }
-  for (const item of report.incomplete) review.add(item.id)
+  for (const item of report.incomplete) {
+    if (item.id === 'label-content-name-mismatch') {
+      for (const node of item.nodes) review.add(item.id + ' ' + node.target)
+    } else review.add(item.id)
+  }
   scans++
 }
 async function layout(state) {
@@ -34,6 +41,11 @@ async function layout(state) {
       const r = node.getBoundingClientRect()
       if (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight+1 || r.top < -1) results.push(selector+' outside viewport')
       if (selector !== '#tabs' && node.scrollWidth > node.clientWidth + 2) results.push(selector+' overflow '+(node.scrollWidth-node.clientWidth))
+      if (selector === '#quick' && innerWidth > 820) {
+        const rows = [...node.querySelectorAll('.overview nav a')].map(a => a.getBoundingClientRect())
+        if (rows.some((row,i) => row.left !== rows[0].left || row.width !== rows[0].width ||
+          (i && row.top < rows[i-1].bottom-1))) results.push('Chapters are not in a single column')
+      }
       if (selector === '#record-controls.docked') {
         const prop = document.querySelector('#gramophone').getBoundingClientRect()
         const plate = node.querySelector('.plate').getBoundingClientRect()
@@ -91,11 +103,38 @@ try {
   await key('Escape')
   await key('q')
   await axe('quick')
+  await page.screenshot({path:'qa/quick-mobile-light.jpg'})
   await key('d')
   await axe('quick dark')
+  await page.screenshot({path:'qa/quick-mobile-dark.jpg'})
   await key('q')
   await axe('home dark')
+  await page.screenshot({path:'qa/shelf-mobile-dark.jpg'})
+  await page.setViewportSize({width:1440,height:900})
+  await layout('desktop dark')
+  const lamp = page.getByRole('button',{name:'Toggle the lamp'})
+  if (await lamp.getAttribute('aria-pressed') !== 'true') errors.add('Dark mode lamp is off')
+  await page.mouse.move(1314,550)
+  await page.waitForFunction(() => document.querySelector('#tip').textContent === 'Toggle the lamp')
+  await axe('desktop dark')
+  await key('Escape')
+  if (await page.locator('#tip').evaluate(el=>el.style.opacity !== '0')) errors.add('Tooltip did not dismiss')
+  await page.screenshot({path:'qa/shelf-desktop-dark.jpg'})
+  await key('q')
+  await axe('desktop quick dark')
+  await page.screenshot({path:'qa/quick-desktop-dark.jpg'})
+  await page.setViewportSize({width:1280,height:566})
+  await layout('short desktop quick dark')
+  await page.screenshot({path:'qa/quick-short-dark.jpg'})
   await key('d')
+  await layout('short desktop quick light')
+  await page.setViewportSize({width:1440,height:900})
+  await axe('desktop quick light')
+  await page.screenshot({path:'qa/quick-desktop-light.jpg'})
+  await key('q')
+  await layout('desktop light')
+  await axe('desktop light')
+  await page.screenshot({path:'qa/shelf-desktop-light.jpg'})
   for(const [width,height] of sizes) {
     await page.setViewportSize({width,height})
     await key('8')

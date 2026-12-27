@@ -34,17 +34,10 @@ function showReader() {
 async function start() {
   const canvas = document.createElement('canvas')
   try {
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' })
+    const context = canvas.getContext('webgl2', { alpha: true, antialias: false })
     if (context) {
       const { init } = await import('./main.js')
-      await Promise.allSettled([
-        document.fonts.load('600 40px "Fraunces Variable"'),
-        document.fonts.load('italic 40px "Fraunces Variable"'),
-        document.fonts.load('600 30px "JetBrains Mono Variable"'),
-        document.fonts.load('40px "Instrument Serif"'),
-        document.fonts.load('italic 40px "Instrument Serif"')
-      ])
-      init(canvas, context)
+      await init(canvas, context)
       canvas.addEventListener('webglcontextlost', showReader, { once: true })
       return
     }

@@ -1,21 +1,12 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-export function gramophone(material, texture, reduce, cabinet) {
+export function gramophone(material, walnut, reduce, cabinet) {
   const g = new THREE.Group()
   const gold = material({color:0xc78b36, roughness:.3, metalness:.82, envMapIntensity:1})
   const gilt = material({color:0xffce70, roughness:.23, metalness:.88, envMapIntensity:1.2})
   const ebony = material({color:0x1e1111, roughness:.38})
-  const wood = material({map:texture(512,128,(c,w,h)=>{
-    c.fillStyle='#662f19'
-    c.fillRect(0,0,w,h)
-    for(let i=0;i<140;i++) {
-      c.strokeStyle = i%3 ? '#e494552b' : '#290e0b7a'
-      c.beginPath()
-      for(let x=0;x<w;x+=4) c.lineTo(x,i+Math.sin(i*.18+x*.029)*2)
-      c.stroke()
-    }
-  }), roughness:.45})
+  const wood = material({...walnut,color:0xe4b59f,roughness:.4,envMapIntensity:.36})
   const mesh = (shape, finish, x,y,z, parent=g) => {
     const m = new THREE.Mesh(shape, finish)
     m.position.set(x,y,z)
@@ -55,7 +46,7 @@ export function gramophone(material, texture, reduce, cabinet) {
   bell.position.set(.19,.76,-.25)
   bell.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(-.45,.52,.78).normalize())
   deck.add(bell)
-  const positions=[], colors=[], indices=[], lip=[]
+  const positions=[], colors=[], indices=[], lip=[], uv=[]
   const steps=96, rings=22
   for(let j=0;j<=rings;j++){
     const t=j/rings
@@ -65,6 +56,7 @@ export function gramophone(material, texture, reduce, cabinet) {
       const radius=(.045+.06*t+.355*t**3.4)*(1+.045*fold*t)
       const x=Math.cos(a)*radius, y=Math.sin(a)*radius, z=t*.66
       positions.push(x,y,z)
+      uv.push(i/steps,t)
       const tone=new THREE.Color('#391705').lerp(new THREE.Color('#f7af42'),t**2)
       tone.multiplyScalar(.89+.16*fold)
       colors.push(tone.r,tone.g,tone.b)
@@ -78,9 +70,10 @@ export function gramophone(material, texture, reduce, cabinet) {
   const geo=new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3))
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  mesh(geo,material({vertexColors:true,side:THREE.DoubleSide,metalness:.58,roughness:.36}),0,0,0,bell)
+  mesh(geo,material({vertexColors:true,side:THREE.DoubleSide,metalness:.84,roughness:.29}),0,0,0,bell)
   mesh(new THREE.CircleGeometry(.046,32),ebony,0,0,0,bell)
   mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lip,true),144,.013,8,true),gilt,0,0,0,bell)
   const player = document.querySelector('#gramophone')
@@ -107,8 +100,8 @@ export function gramophone(material, texture, reduce, cabinet) {
     neck.position.y = .43 * (1 - neck.scale.y)
     bell.position.y = .76 - shorten * (.76 - .43) / .46
     // The active cabinet faces the camera so its buttons stay in register.
-    g.rotation.y = active ? 0 : .15 + (reduce ? 0 : hover*.1)
-    if(reduce) return
+    g.rotation.y = active ? 0 : .15 + (reduce() ? 0 : hover*.1)
+    if(reduce()) return
     if(player.classList.contains('playing')) record.rotation.y-=dt*Math.PI*10/9
     if(!active) g.position.y+=hover*.03
   }}
